@@ -38,24 +38,24 @@ canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .badge h1 span { color: var(--yellow); }
 .badge p { margin: 8px 0 0; max-width: 34ch; font: 500 15px/1.25 var(--display); letter-spacing: .02em; color: var(--muted); text-wrap: balance; }
 
-.cabdisplay { position: absolute; top: max(16px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: 236px; background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 10px; padding: 12px 14px 12px; backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); font-variant-numeric: tabular-nums; }
+.cabdisplay { position: absolute; top: max(16px, env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: 206px; background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 10px; padding: 10px 12px; backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); font-variant-numeric: tabular-nums; }
 .cabdisplay header { display: flex; justify-content: space-between; align-items: baseline; font: 700 13px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .cabdisplay header b { color: var(--paper); font-weight: 700; }
 .state { display: inline-flex; align-items: center; gap: 6px; font: 500 10px/1 var(--mono); letter-spacing: .08em; color: var(--paper); }
 .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--deere-hi); box-shadow: 0 0 8px var(--deere-hi); }
 .state.turn::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 .state.unload::before { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
-.big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .big div { display: grid; gap: 3px; }
-.big b { font: 700 30px/1 var(--display); letter-spacing: .01em; }
+.big b { font: 700 26px/1 var(--display); letter-spacing: .01em; }
 .big small, .rows dt { font: 400 10px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.tank { margin-top: 12px; display: grid; gap: 5px; }
+.tank { margin-top: 10px; display: grid; gap: 5px; }
 .tank .row { display: flex; justify-content: space-between; font: 400 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .tank .row b { color: var(--paper); font-weight: 500; }
 .bar { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
 .bar i { position: absolute; inset: 0 auto 0 0; width: 0%; border-radius: 4px; background: linear-gradient(90deg, #c99a2e, var(--yellow)); transition: width .25s linear; }
 .bar.cart i { background: linear-gradient(90deg, #7f1b16, #c8322a); }
-.rows { margin: 12px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; }
+.rows { margin: 10px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; }
 .rows dd { margin: 0; text-align: right; font: 500 11px/1.2 var(--mono); }
 
 .dock { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; pointer-events: auto; max-width: calc(100vw - 32px); }
@@ -86,6 +86,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .loading .track i { display: block; height: 100%; width: 0%; background: var(--yellow); transition: width .3s ease; }
 .loading.error p { color: var(--warn); text-transform: none; letter-spacing: .02em; max-width: 44ch; }
 
+@media (max-width: 1100px) {
+  .rows { display: none; }
+}
 @media (max-width: 760px) {
   .badge h1 { font-size: 44px; }
   .badge p { font-size: 13px; max-width: 24ch; }
@@ -586,7 +589,7 @@ function decalMat(tex, o = {}) {
  * travelled along that spiral, so the ground, stubble and every stalk can
  * answer "am I cut?" on the GPU with nothing but one number, uCutS.
  */
-const FIELD = { xmin: -190, xmax: 190, zmin: -135, zmax: 135, W: 13.2 };
+const FIELD = { xmin: -280, xmax: 280, zmin: -180, zmax: 180, W: 13.2 };
 const U = {
   uField: { value: new THREE.Vector4(FIELD.xmin, FIELD.xmax, FIELD.zmin, FIELD.zmax) },
   uLane: { value: FIELD.W },
@@ -1148,7 +1151,7 @@ class WheatLayer {
 // sub-pixel: stacked sheets, dithered with alpha-to-coverage.
 function buildShells() {
   const { xmin, xmax, zmin, zmax } = FIELD;
-  const nx = 190, nz = 135;
+  const nx = 280, nz = 180;
   const pos = [], idx = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = lerp(xmin, xmax, i / nx), z = lerp(zmin, zmax, j / nz);
@@ -2837,6 +2840,40 @@ class Harvest3D {
       smoke: new Sprites(160, TEX.dust, { color: '#4a4640', lit: 0.6 }),
     };
     this.gulls = new Gulls(9);
+    // The grain stream as one translucent column, so it still reads from a distance.
+    this.stream = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.17, 1, 18, 12, true).translate(0, -0.5, 0),
+      new THREE.ShaderMaterial({
+        uniforms: { uTime: U.uTime, uFlow: { value: 0 }, uSunCol: U.uSunCol, uSunDir: U.uSunDir, uLen: { value: 1 } },
+        vertexShader: /* glsl */`
+          varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+          void main(){
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vN = normalize(mat3(modelMatrix) * normal);
+            vV = normalize(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: /* glsl */`
+          uniform float uTime; uniform float uFlow; uniform vec3 uSunCol; uniform vec3 uSunDir; uniform float uLen;
+          varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+          ${NOISE_GLSL}
+          void main(){
+            float y = (1.0 - vUv.y) * uLen;
+            float n = fbm3(vec3(vUv.x * 9.0, y * 2.2 - uTime * 7.0, 1.0));
+            float edge = pow(abs(dot(normalize(vN), normalize(vV))), 0.7);
+            float a = uFlow * edge * smoothstep(0.25, 0.6, n) * 0.95 * smoothstep(0.0, 0.08, 1.0 - vUv.y);
+            float lit = 0.35 + 0.65 * max(dot(normalize(vN), uSunDir), 0.0) + 0.5 * pow(max(dot(-normalize(vV), uSunDir), 0.0), 4.0);
+            vec3 col = vec3(0.78, 0.56, 0.24) * (0.6 + 0.6 * n) * (vec3(0.25) + uSunCol * 0.45 * lit);
+            gl_FragColor = vec4(col, a);
+            if (a < 0.01) discard;
+          }`,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    this.stream.frustumCulled = false;
+    this.stream.renderOrder = 4;
+    scene.add(this.stream);
     // Where the spout ends up when the auger is fully out, in the combine's frame.
     this.C9.auger.rotation.y = 78 * DEG; this.C9.augerPitch.rotation.x = -5.5 * DEG;
     this.C9.root.updateMatrixWorld(true);
@@ -2898,7 +2935,7 @@ class Harvest3D {
     // ---------------- combine
     let pose = route.path.pose(this.s);
     const onCut = !!pose.prim.meta.cut;
-    const vTarget = onCut ? 2.6 : 2.05;
+    const vTarget = (onCut ? 2.6 : 2.05) * (this.tank > 0.95 && !this.unloading ? 0.45 : 1);
     this.v = damp(this.v, vTarget, 0.6, dt);
     const ds = this.v * dt;
     this.s += ds;
@@ -2965,29 +3002,34 @@ class Harvest3D {
     const cseg = this.curSeg;
     const spoutAlongT = () => this.combineAlong(tr.seg) + this.spoutOut.z + CART.hitch + TR.joint * 2 + 1.77;
     let pose;
-    const sideMove = (latTarget, alongTarget, vmax) => {
-      // speed: close the along gap, never reverse
-      let vt;
-      if (alongTarget == null) vt = vmax;
-      else vt = clamp(this.v + (alongTarget - tr.along) * 0.6, 0, vmax);
+    const sideMove = (latTarget, alongTarget, vmax, targetVel = this.v, vmin = 0, maxSlope = 0.28) => {
+      // speed: close the along gap at the target's own speed, never reverse
+      let vt = alongTarget == null ? vmax : clamp(targetVel + (alongTarget - tr.along) * 0.6, 0, vmax);
+      if (Math.abs(latTarget - tr.lat) > 0.3) vt = Math.max(vt, vmin);
       tr.v = clamp(damp(tr.v, vt, 1.2, dt), 0, vmax);
-      const want = clamp((latTarget - tr.lat) * 0.12, -0.28, 0.28);
-      tr.slope = damp(tr.slope, want, 1.4, dt);
+      const want = clamp((latTarget - tr.lat) * 0.12, -maxSlope, maxSlope);
+      // a tractor can only steer while it rolls
+      tr.slope = damp(tr.slope, want, 1.4 * Math.min(1, tr.v / 1.2), dt);
       tr.lat += tr.slope * tr.v * dt;
       tr.along += tr.v * dt;
       return this.sidePose(tr.seg, tr.along, tr.lat, tr.slope);
     };
     const sameSeg = cseg && tr.seg.n === cseg.n;
     const remaining = sameSeg ? tr.seg.len - (this.combineAlong(tr.seg) + LH) : 0;
+    const spA = spoutAlongT();
+    // Never closer to the corner than this while the combine may still loop there.
+    const holdBack = tr.seg.len - 40;
     if (tr.mode === 'escort') {
-      pose = sideMove(this.spoutOut.x, spoutAlongT(), 4.2);
-      const aligned = Math.abs(tr.along - spoutAlongT()) < 1.0 && Math.abs(tr.lat - this.spoutOut.x) < ESCORT_EPS;
-      if (!this.unloading && aligned && this.tank > 0.1 && sameSeg && remaining > 70) this.unloading = true;
+      pose = sideMove(this.spoutOut.x, spA, 4.5);
+      const aligned = Math.abs(tr.along - spA) < 1.0 && Math.abs(tr.lat - this.spoutOut.x) < ESCORT_EPS;
+      if (!this.unloading && aligned && this.tank > 0.1 && sameSeg && remaining > 75) this.unloading = true;
       if (this.unloading && (this.tank < 0.005 || !sameSeg || remaining < 60)) this.unloading = false;
       if (!this.unloading && this.augerPos < 0.25 && (this.tank < 0.1 || !sameSeg || remaining < 70)) tr.mode = 'depart';
     } else if (tr.mode === 'depart') {
-      pose = sideMove(PARK_LAT, null, lerp(3.2, 5.2, smooth((tr.lat - 12) / 8)));
-      if (Math.abs(tr.lat - PARK_LAT) < 0.08 && Math.abs(tr.slope) < 0.01) this.planTransfer(tr.seg.n + 1);
+      // swing back out to the outer lane and ease off; the combine goes on alone
+      const tgt = Math.min(spA - 8, holdBack);
+      pose = sideMove(PARK_LAT, tgt, 4.5, tgt < holdBack ? this.v : 0, tr.along < holdBack - 6 ? 1.8 : 0, 0.4);
+      if (Math.abs(tr.lat - PARK_LAT) < 0.3 || (tr.v < 0.05 && tr.along > holdBack - 8)) tr.mode = 'shadow';
     } else if (tr.mode === 'transfer') {
       const P = tr.path;
       const rem = P.length - tr.ps;
@@ -2997,17 +3039,22 @@ class Harvest3D {
       tr.v = clamp(damp(tr.v, Math.min(vmax, vCurve), 1.0, dt), 0, 5.5);
       tr.ps = Math.min(P.length, tr.ps + tr.v * dt);
       const q = P.pose(tr.ps);
-      pose = { x: q.x, z: q.z, h: q.h };
+      // blend out of whatever heading the tractor had when it set off
+      const hb = tr.ps < 10 ? tr.h0 + angDiff(tr.h0, q.h) * smooth(tr.ps / 10) : q.h;
+      pose = { x: q.x, z: q.z, h: hb };
       if (rem < 0.05) {
-        tr.mode = 'park'; tr.v = 0; tr.along = tr.parkAlong; tr.lat = PARK_LAT; tr.slope = 0;
+        tr.mode = 'shadow'; tr.v = 0; tr.along = tr.parkAlong; tr.lat = PARK_LAT; tr.slope = 0;
       }
     } else {
-      // parked on tr.seg, waiting for the combine to come past with a full tank
-      tr.v = damp(tr.v, 0, 3, dt);
-      pose = this.sidePose(tr.seg, tr.along, tr.lat, 0);
-      if (this.cart > 700) this.cart = Math.max(0, this.cart - 30 * dt);
-      if (sameSeg && this.tank > 0.62 && remaining > 150 && this.cart < 700) tr.mode = 'escort';
-      else if (cseg && cseg.n > tr.seg.n && this.combineAlong(cseg) > 50) this.planTransfer(tr.seg.n + 1);
+      // Shadow the combine from the outer lane, level with the spout, ready
+      // to pull in; stop short of the corner and wait out the loop turn.
+      const tgt = sameSeg ? Math.min(spA, holdBack) : Math.min(tr.along, holdBack);
+      pose = sideMove(PARK_LAT, tgt, 5.5, sameSeg && spA < holdBack ? this.v : 0, tr.along < holdBack - 6 ? 1.2 : 0, 0.35);
+      // a full cart is emptied into a truck at the field edge between rounds
+      if (this.cart > 700) tr.hauling = true;
+      if (tr.hauling) { this.cart = Math.max(0, this.cart - 30 * dt); if (this.cart <= 0) tr.hauling = false; }
+      if (sameSeg && this.tank > 0.55 && remaining > 150 && !tr.hauling) tr.mode = 'escort';
+      else if (cseg && cseg.n > tr.seg.n && this.combineAlong(cseg) > -12) this.planTransfer(tr.seg.n + 1);
     }
     // articulated frame and cart follow their hitches
     const prevH = this.tFront.h, prevX = this.tFront.x, prevZ = this.tFront.z;
@@ -3045,19 +3092,25 @@ class Harvest3D {
     // pa + t*a.dir = pb + u*b.dir, the lanes are perpendicular
     const t = (pb[0] - pa[0]) * a.dir[0] + (pb[1] - pa[1]) * a.dir[1];
     const corner = [pa[0] + a.dir[0] * t, pa[1] + a.dir[1] * t];
-    const parkAlong = Math.max(70, this.combineAlong(b) + 60);
+    const parkAlong = clamp(this.combineAlong(b) + 60, 70, b.len - 40);
     const P2 = [b.start[0] + b.dir[0] * parkAlong + b.left[0] * PARK_LAT, b.start[1] + b.dir[1] * parkAlong + b.left[1] * PARK_LAT];
     const R = 11;
     const path = new Path();
     const h1 = headingOf(a.dir), h2 = headingOf(b.dir);
     const toCorner = (corner[0] - P0[0]) * a.dir[0] + (corner[1] - P0[1]) * a.dir[1];
-    path.line(P0, h1, Math.max(0.01, toCorner - R));
+    // ease from wherever the tractor sits in its lane onto the lane line
+    const straight = Math.max(0.01, toCorner - R);
+    const latNow = (P0[0] - a.start[0]) * a.left[0] + (P0[1] - a.start[1]) * a.left[1];
+    const lead = Math.min(straight, Math.max(12, Math.abs(PARK_LAT - latNow) * 5));
+    const onLane = [corner[0] - a.dir[0] * (toCorner - lead), corner[1] - a.dir[1] * (toCorner - lead)];
+    path.line(P0, headingOf([onLane[0] - P0[0], onLane[1] - P0[1]]), Math.hypot(onLane[0] - P0[0], onLane[1] - P0[1]));
+    path.line(onLane, h1, Math.max(0.01, straight - lead));
     const pArc = [corner[0] - a.dir[0] * R, corner[1] - a.dir[1] * R];
     path.arc(pArc, h1, R, -Math.PI / 2);
     const pOut = [corner[0] + b.dir[0] * R, corner[1] + b.dir[1] * R];
     const rest = (P2[0] - pOut[0]) * b.dir[0] + (P2[1] - pOut[1]) * b.dir[1];
     path.line(pOut, h2, Math.max(0.01, rest));
-    tr.mode = 'transfer'; tr.path = path; tr.ps = 0; tr.seg = b; tr.parkAlong = parkAlong;
+    tr.mode = 'transfer'; tr.path = path; tr.ps = 0; tr.seg = b; tr.parkAlong = parkAlong; tr.h0 = this.tFront.h;
   }
 
   emit(dt, pose) {
@@ -3101,7 +3154,7 @@ class Harvest3D {
       const ad = new THREE.Vector3(0, 0, 1).transformDirection(C9.augerPitch.matrixWorld);
       for (let i = count('grain', 900 * this.flow); i > 0; i--) {
         const r = 0.09;
-        fx.grain.emit(sp.x + (rand() - 0.5) * r, sp.y, sp.z + (rand() - 0.5) * r, vx + ad.x * 0.7 + (rand() - 0.5) * 0.25, -2.2 - rand() * 0.6, vz + ad.z * 0.7 + (rand() - 0.5) * 0.25, 1.4, 0.035, 0.035, 1, 0.15, 9.8, 0);
+        fx.grain.emit(sp.x + (rand() - 0.5) * r, sp.y, sp.z + (rand() - 0.5) * r, vx + ad.x * 0.7 + (rand() - 0.5) * 0.25, -2.2 - rand() * 0.6, vz + ad.z * 0.7 + (rand() - 0.5) * 0.25, 1.4, 0.05, 0.05, 1, 0.15, 9.8, 0);
       }
       const K = this.K;
       const topY = K.heap.position.y + K.root.position.y + K.heap.scale.y * 0.75;
@@ -3109,7 +3162,13 @@ class Harvest3D {
         fx.dust.emit(sp.x + (rand() - 0.5), topY + 0.3, sp.z + (rand() - 0.5), vx * 0.8, 0.4, vz * 0.8, 2 + rand() * 2, 0.6, 2.4, 0.12, 1.2, -0.05, 0.2);
       }
       this.grainFloor = topY;
-    } else this.grainFloor = -10;
+      const len = Math.max(0.3, sp.y - topY);
+      this.stream.visible = true;
+      this.stream.position.copy(sp);
+      this.stream.scale.set(1, len, 1);
+      this.stream.material.uniforms.uFlow.value = this.flow;
+      this.stream.material.uniforms.uLen.value = len;
+    } else { this.grainFloor = -10; this.stream.visible = false; }
     // exhaust, heavier under load
     for (let i = count('ex', 5 + 4 * this.cutting); i > 0; i--) {
       const p = toWorld(C9.exhaust.x, C9.exhaust.y, C9.exhaust.z);
@@ -3243,7 +3302,7 @@ class Director {
       { name: 'Reel', dur: 7, ok: () => H.cutting, f: (t, o) => { const c = C(); c(lerp(-8.6, -8.0, t), 1.95, lerp(7.2, 8.0, t), o.pos); c(lerp(-2, 1, t), 1.1, 4.4, o.tgt); o.fov = 46; } },
       { name: 'Orbit', dur: 10, ok: () => true, f: (t, o) => { const c = C(); const a = this.orbitA + t * 0.9; c(Math.sin(a) * 30, 9 + 3 * t, Math.cos(a) * 30, o.pos); c(0, 2.2, 1.0, o.tgt); o.fov = 38; } },
       { name: 'From the cart', dur: 8, ok: () => H.flow > 0.5, f: (t, o) => { const c = T(); c(-3.5, 4.3, lerp(8.5, 6.5, t), o.pos); const sp = H.C9.augerPitch.localToWorld(H.C9.spoutLocal.clone()); o.tgt.copy(sp).lerp(H.C9.root.position, 0.55); o.tgt.y += 0.4; o.fov = 50; } },
-      { name: 'Overhead', dur: 9, ok: () => true, f: (t, o) => { const c = C(); const a = this.orbitA; c(Math.sin(a) * 50, lerp(58, 72, t), Math.cos(a) * 50 - 12, o.pos); c(0, 0, 18, o.tgt); o.fov = 42; } },
+      { name: 'Overhead', dur: 9, ok: () => true, f: (t, o) => { const c = C(); const a = this.orbitA; c(Math.sin(a) * 38, lerp(44, 52, t), Math.cos(a) * 38 - 6, o.pos); c(4, 0, 3, o.tgt); o.fov = 40; } },
       { name: 'Long lens', dur: 9, ok: () => !H.inTurn, f: (t, o) => { if (t === 0 || !this.wideP) { const c = C(); this.wideP = c(-55, 3.2, 120, new THREE.Vector3()); this.wideP.y = terrainH(this.wideP.x, this.wideP.z) + 3.2; } o.pos.copy(this.wideP); C()(0, 2.3, 0, o.tgt); o.fov = 13; } },
       { name: 'Operator’s seat', dur: 7, ok: () => H.cutting, cab: true, f: () => {} },
     ];
@@ -3329,7 +3388,9 @@ class Director {
       return;
     }
     if (!cur || this.shotT > cur.dur || (this.shotT > 2.5 && !cur.ok())) {
-      this.shotIdx = this.pick();
+      // open on the money shot: grain going into the cart on the move
+      const first = this.shots.findIndex((s) => s.name.startsWith('Unloading'));
+      this.shotIdx = !cur && this.shots[first].ok() ? (this.history.push(first), first) : this.pick();
       this.shotT = 0;
       this.orbitA = rand() * TAU;
       this.wideP = null;
@@ -3570,7 +3631,7 @@ async function boot() {
   let last = performance.now(), frames = 0, simT = 0;
   const sv = new THREE.Vector3();
   let slowFrames = 0, scale = 1;
-  window.__x9 = { get frames() { return frames; }, H, dir, Harvest, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, mode: H.tr.mode, tank: H.tank.toFixed(2), cart: Math.round(H.cart), s: H.s.toFixed(1), seg: H.curSeg?.n, flow: H.flow.toFixed(2), scale }) };
+  window.__x9 = { get frames() { return frames; }, H, dir, Harvest, FIELD, light: (v) => { applyLight(v / 100, true); tod.value = v; todOut.textContent = todToClock(v / 100); }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, mode: H.tr.mode, tank: H.tank.toFixed(2), cart: Math.round(H.cart), s: H.s.toFixed(1), seg: H.curSeg?.n, flow: H.flow.toFixed(2), scale }) };
   function frame(now) {
     const rawDt = Math.min(0.1, (now - last) / 1000);
     last = now;

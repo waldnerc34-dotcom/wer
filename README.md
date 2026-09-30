@@ -81,7 +81,7 @@ boot where it is going.
 ## X9 1100 harvest scene
 
 `public/x9/index.html` is a separate, self-contained page: a John Deere X9
-1100 combine opening up a 63-acre wheat field at golden hour, with a 9RX
+1100 combine opening up a 50-acre wheat field at golden hour, with a 9RX
 tractor and grain cart running alongside to take the grain on the go. The
 X9 is a combine rather than a tractor, so the scene has both. Everything is
 built in code: the combine, tractor, cart, crop, terrain and every texture.
