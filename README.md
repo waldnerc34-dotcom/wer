@@ -143,8 +143,10 @@ What moves, and why it looks the way it does:
   and low panels, perforated grilles, a spinning rotary screen, decals,
   mirrors and lens-covered LED lamps. A Preetham sky with clouds lights the
   scene through a filtered environment map; the sun disc is kept out of that
-  map so it is not counted twice. Fog glows on the sun side, and the image
-  goes through clamped bloom, vignette and grain.
+  map so it is not counted twice. Straw and soil keep their sky reflection
+  faint, so a low sun does not leave a white sheen across the field. Fog
+  glows on the sun side, bloom picks out the lamps after dark, and a light
+  vignette and film grain finish the frame.
 
 `?q=low|medium|high` forces a quality tier (phones default to medium, and
 the resolution drops on its own if the frame rate does). `?tod=0..100` sets
