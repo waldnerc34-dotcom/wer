@@ -39,6 +39,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // The X9 harvest scene under x9/ is a separate single-file page; leave it
+  // to the network so it never replaces the game's cached shell.
+  if (url.pathname.includes('/x9/')) return;
 
   const isShell = request.mode === 'navigate' || url.pathname.endsWith('/index.html');
   if (isShell) {

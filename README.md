@@ -78,6 +78,81 @@ stricter than any plausible sandbox — nothing fetchable, no blob:, no
 workers, images only from data: — so a run against it proves the page will
 boot where it is going.
 
+## X9 1100 harvest scene
+
+`public/x9/index.html` is a separate, self-contained page: a John Deere X9
+1100 combine opening up a 63-acre wheat field at golden hour, with a 9RX
+tractor and grain cart running alongside to take the grain on the go. The
+X9 is a combine rather than a tractor, so the scene has both. Everything is
+built in code: the combine, tractor, cart, crop, terrain and every texture.
+The page has no model files and no image assets. The only thing it fetches is
+three.js from jsDelivr (plus two Google Fonts faces, with local fallbacks).
+
+Open it at `/x9/` on the dev server (`npm run dev`), at
+`https://waldnerc34-dotcom.github.io/wer/x9/` once the site is deployed, or
+straight from disk in any WebGL 2 browser with a network connection.
+
+- **Cinema** (default) cuts between ten camera set-ups: the header, the
+  reel, the tracks, the spreader, unloading as seen from the grain cart, an
+  overhead view of the field pattern, a long lens and the operator's seat.
+  Shots that need something happening, such as grain flowing, wait for it.
+- **Orbit** follows the combine; drag to circle, scroll or pinch to zoom.
+  Dragging in Cinema switches to Orbit.
+- **Cab** puts you in the seat; drag to look around.
+- **Drone** is a high follow.
+- The **Light** slider runs from mid-afternoon to after sunset. The work
+  lights, beacons and light shafts come on as it gets dark.
+- **Sound** turns on a synthesised engine: six cylinders at about 2,100 rpm,
+  with the threshing and spreader noise that rises under load.
+- Keys: `1`–`4` or `C` for cameras, `Space` to pause, `H` to hide the
+  interface, `S` for sound.
+
+What moves, and why it looks the way it does:
+
+- **The harvest is one number.** The combine goes round the field
+  clockwise, crop on its right and stubble on its left, moving one 13.2 m
+  swath inwards each round. It turns each corner with a 270° loop out into
+  the stubble, as operators do. Whether any point of the field has been cut
+  depends only on how far the header has travelled along that spiral, so
+  the ground, the stubble and every stalk ask a single shader function
+  (`harvestS`) and the crop edge sits exactly at the cutterbar.
+- **Wheat** is instanced clumps of hand-painted stalks with bearded heads,
+  laid on a world-anchored grid that follows the camera, so the field is
+  endless and costs one draw call per layer. A second, sparser layer carries
+  it into the distance and dithered canopy shells carry it to the horizon.
+  Gusts roll across in waves, and backlit heads glow. Cut clumps keep only
+  their bottom 15 cm as stubble.
+- **Tracks** are instanced rubber pads running on the true belt path around
+  the drive wheel, idlers and mid-rollers. The inside track slows in a turn.
+  The combine steers with its rear axle, the tractor articulates, and the
+  cart follows its hitch.
+- **The header** floats on the ground: the feeder house swings on its pivot
+  to hold the cutterbar at 3 inches. The reel turns about 15% faster than
+  ground speed, with its tines kept hanging by the cam. The sickle
+  reciprocates, the draper belts carry a mat of crop to the feed drum, and
+  the header lifts for every turn.
+- **Unloading** is choreographed: when the tank passes about 60% the cart
+  pulls alongside and matches speed with its bin under the spout. The
+  8.1 m auger swings out and grain pours in until the tank is empty. The
+  tractor then peels away and runs ahead to wait at the next side.
+- **Particles:** dust off the header, straw and chaff fanned out by the
+  spreader discs, kernels falling from the spout, exhaust, and dust behind
+  the tracks. All of it is lit with forward scattering, so it glows against
+  a low sun. Gulls trail the machine.
+- **Surfaces:** clear-coated paint with field dust that settles on ledges
+  and low panels, perforated grilles, a spinning rotary screen, decals,
+  mirrors and lens-covered LED lamps. A Preetham sky with clouds lights the
+  scene through a filtered environment map; the sun disc is kept out of that
+  map so it is not counted twice. Fog glows on the sun side, and the image
+  goes through clamped bloom, vignette and grain.
+
+`?q=low|medium|high` forces a quality tier (phones default to medium, and
+the resolution drops on its own if the frame rate does). `?tod=0..100` sets
+the light, `?cam=orbit|cab|drone` the camera, and `?t=120` fast-forwards the
+harvest by that many seconds.
+
+It is a fan-made model with no connection to Deere & Company.
+
 ## On a phone
 
 Open the link above, tap **Go racing**, and turn the phone sideways. Steering
