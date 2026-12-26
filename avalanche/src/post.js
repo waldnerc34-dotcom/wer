@@ -19,7 +19,7 @@ const blurZ=M({a:v(null),z:DEPTH,nf:NF,d:v2()},LIN+'uniform sampler2D a;uniform 
 // god rays: what the sun gets past ridges, trees and powder, smeared outwards from it
 const ray0=M({a:v(null),p:v(pf.texture),z:DEPTH,uP:v2(),as:v(1)},'uniform sampler2D a,p;uniform highp sampler2D z;uniform vec2 uP;uniform float as;void main(){float sky=step(.99999,texture2D(z,u).r);vec3 c=texture2D(a,u).rgb;vec4 k=texture2D(p,u);c=c*sky*(1.-k.a)+k.rgb*.55;vec2 d=(u-uP)*vec2(as,1.);float f=exp(-dot(d,d)*7.);gl_FragColor=vec4(min(max(c-.55,0.),vec3(5.))*f,1.);}');
 const ray1=M({a:v(null),uP:v2(),k:v(.3)},J+'uniform sampler2D a;uniform vec2 uP;uniform float k;void main(){vec2 d=(uP-u)*k/10.;vec3 s=vec3(0.);float w=1.,t=0.,j=ign(gl_FragCoord.xy);for(int i=0;i<10;i++){s+=texture2D(a,u+d*(float(i)+j)).rgb*w;t+=w;w*=.93;}gl_FragColor=vec4(s/t,1.);}');
-const fin=M({a:v(null),p:v(pf.texture),b:v(b[0].texture),c:v(b[2].texture),y:v(y[0].texture),g:v(g[0].texture),z:DEPTH,nf:NF,d:v2(),uN:U.uN,uT:U.uT,spd:v(0),cen:v(new T.Vector2(.5,.55)),white:v(0),frost:v(0),shaft:v(1),rays:v(0),tone:v(0),as:v(1),desat:v(0)},LIN+J+`uniform sampler2D a,p,b,c,y,g,uN;uniform vec2 d,cen;uniform float spd,white,frost,shaft,rays,uT,as,desat;
+const fin=M({a:v(null),p:v(pf.texture),b:v(b[0].texture),c:v(b[2].texture),y:v(y[0].texture),g:v(g[0].texture),z:DEPTH,nf:NF,d:v2(),uN:U.uN,uT:U.uT,spd:v(0),cen:v(new T.Vector2(.5,.55)),white:v(0),frost:v(0),shaft:v(1),rays:v(0),tone:v(0),as:v(1),desat:v(0),uDusk:U.uDusk,uFog:U.uFog},LIN+J+`uniform float uDusk,uFog;uniform sampler2D a,p,b,c,y,g,uN;uniform vec2 d,cen;uniform float spd,white,frost,shaft,rays,uT,as,desat;
  vec3 tm(vec3 k){return k/(1.+k);}
  void main(){vec2 r=u-cen;float e=smoothstep(.16,.75,length(r*vec2(as,1.)/max(as,1.)));vec3 k;
   if(spd*e>.002){float j=ign(gl_FragCoord.xy)-.5;k=vec3(0.);for(int i=0;i<7;i++)k+=texture2D(a,u-r*spd*e*((float(i)+j)/6.-.5)).rgb;k/=7.;}
@@ -29,7 +29,9 @@ const fin=M({a:v(null),p:v(pf.texture),b:v(b[0].texture),c:v(b[2].texture),y:v(y
   // frost creeping in from the edges of the lens, and the white-out
   vec4 n=texture2D(uN,u*vec2(as,1.)*1.7),n2=texture2D(uN,u*vec2(as,1.)*6.1+n.r*.1);float ed=length((u-.5)*vec2(1.05,1.15)),fr=smoothstep(.86-frost*.40,1.12-frost*.26,ed+(n.r-.5)*.34+(n2.r-.5)*.16)*frost;k=mix(k,vec3(.80,.84,.95)*(.72+.5*n2.r),fr*.75);
   k=mix(k,vec3(1.15,1.08,1.02)*(.82+.35*n.r),clamp(white*(1.+(n.a-.5)*.8*(1.-white)),0.,1.));
-  float l=dot(k,vec3(.2126,.7152,.0722));k=mix(vec3(l),k,1.12-desat);k=.22*pow(max(k,0.)/.22,vec3(1.15));l=dot(k,vec3(.2126,.7152,.0722));k*=mix(vec3(.84,.95,1.18),vec3(1.06,1.,.92),smoothstep(.015,.6,l));vec2 q=u-.5;k*=1.-dot(q,q)*.62;
+  // the day running out: rose in the light, violet in the shade; whatever burns green is left alone
+  float l=dot(k,vec3(.2126,.7152,.0722)),gr=smoothstep(.04,.35,k.g-max(k.r,k.b));k=mix(k,k*mix(vec3(.34,.40,.86),vec3(.98,.55,.56),smoothstep(.02,1.0,l)),uDusk*.86*(1.-gr));
+  l=dot(k,vec3(.2126,.7152,.0722));k=mix(k,vec3(l)*vec3(.90,.97,1.08),uFog*.34*(1.-gr));k=mix(vec3(l),k,1.12-desat);k=.22*pow(max(k,0.)/.22,vec3(1.15));l=dot(k,vec3(.2126,.7152,.0722));k*=mix(vec3(.84,.95,1.18),vec3(1.06,1.,.92),smoothstep(.015,.6,l));vec2 q=u-.5;k*=1.-dot(q,q)*.62;
   gl_FragColor=vec4(k,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

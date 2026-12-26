@@ -1,6 +1,6 @@
 // Everything made of airborne snow: the avalanche, spray, spindrift, flakes and flare smoke.
 import {T,V,sin,cos,abs,min,max,hypot,PI,cl,sm,mix,n2,rnd,floor,sqrt,exp} from './math.js';
-import {R,scene,cam,U,HAZE,BEND,mat,phone,opt} from './gfx.js';
+import {R,scene,cam,U,HAZE,BEND,mat,phone,opt,mood} from './gfx.js';
 import {H,centre} from './ground.js';
 import {SNOWSUN} from './ground.js';
 import {rock} from './rock.js';
@@ -54,7 +54,7 @@ const MAXS=phone?170:260,sm_=Array.from({length:MAXS},()=>({t:0,l:1}));let si=0;
 export function cloud(x,y,z,u,v,w,l,s0,s1,a,o={}){const g=sm_[si=(si+1)%MAXS];Object.assign(g,{x,y,z,u,v,w,l,t:l,s0,s1,a,k:o.k??(rnd(0,6)|0)+10,r:rnd(0,6.28),rv:rnd(-1,1)*(o.spin??.8),dr:o.dr??1.8,g:o.g||0,li:o.l??1,rise:o.rise||0})}
 /* ---------- flakes: a box of snow that travels with you ---------- */
 const NF_=phone?420:900,fg=new T.InstancedBufferGeometry();fg.setAttribute('position',pg.attributes.position);fg.setIndex(pg.index);{const a=new Float32Array(NF_*4);for(let i=0;i<a.length;i++)a[i]=rnd();fg.setAttribute('a',new T.InstancedBufferAttribute(a,4))}fg.instanceCount=NF_;
-const uDrift={value:V()},fm=new T.ShaderMaterial({uniforms:{...U,uVel,uDrift,uFl_:{value:1}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`attribute vec4 a;uniform vec3 uVel,uDrift;varying vec2 q;varying float A;varying vec3 vW;void main(){q=position.xy;vec3 B=vec3(26.,11.,34.),c=cameraPosition+vec3(0.,1.5,-13.);vec3 p=mod(a.xyz*B+uDrift*(.7+.6*a.w)-c,B)-B*.5+c;p.x+=sin(uT*(1.+a.w)+a.x*40.)*.25;vW=p;vec4 m=viewMatrix*vec4(p,1.);vec3 v=mat3(viewMatrix)*(vec3(5.,-.8,2.)-uVel)*.012;vec2 d=v.xy-m.xy*v.z/min(m.z,-.4);float l=length(d);vec2 e=l>1e-4?d/l:vec2(1.,0.);l=min(l,.55);float s=max(.006+.010*a.w*a.w,-m.z*.0010);A=smoothstep(.5,1.8,-m.z)*smoothstep(26.,15.,-m.z)*s/(s+l*.35);m.xy+=e*position.x*(s+l*.5)+vec2(-e.y,e.x)*position.y*s;gl_Position=projectionMatrix*m;}`.replace('uniform vec3 uVel','uniform float uT;uniform vec3 uVel'),
+const uDrift={value:V()},uSnow={value:0},fm=new T.ShaderMaterial({uniforms:{...U,uVel,uDrift,uSnow:uSnow},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`attribute vec4 a;uniform vec3 uVel,uDrift;varying vec2 q;varying float A;varying vec3 vW;void main(){q=position.xy;vec3 B=vec3(26.,11.,34.),c=cameraPosition+vec3(0.,1.5,-13.);vec3 p=mod(a.xyz*B+uDrift*(.7+.6*a.w)-c,B)-B*.5+c;p.x+=sin(uT*(1.+a.w)+a.x*40.)*.25;vW=p;vec4 m=viewMatrix*vec4(p,1.);vec3 v=mat3(viewMatrix)*(vec3(5.,-.8,2.)-uVel)*.012;vec2 d=v.xy-m.xy*v.z/min(m.z,-.4);float l=length(d);vec2 e=l>1e-4?d/l:vec2(1.,0.);l=min(l,.55);float s=max(.006+.010*a.w*a.w,-m.z*.0010);s*=1.+uSnow*1.5;A=smoothstep(.5,1.8,-m.z)*smoothstep(26.,15.,-m.z)*s/(s+l*.35)*(1.+uSnow*7.);m.xy+=e*position.x*(s+l*.5)+vec2(-e.y,e.x)*position.y*s;gl_Position=projectionMatrix*m;}`.replace('uniform vec3 uVel','uniform float uT,uSnow;uniform vec3 uVel'),
   fragmentShader:'uniform vec3 uSun;varying vec2 q;varying float A;varying vec3 vW;void main(){float a=smoothstep(1.,.2,length(q))*A,s=max(dot(normalize(vW-cameraPosition),uSun),0.);gl_FragColor=vec4(vec3(1.,.82,.62)*(.35+3.2*pow(s,3.))*a,a);}'});
 const fmesh=new T.Mesh(fg,fm);fmesh.frustumCulled=false;fmesh.renderOrder=6;scene.add(fmesh);
 /* ---------- glows: flares and lamps ---------- */
@@ -85,7 +85,7 @@ function drawSlab(dt,quality){slab.t+=dt;const t=slab.t,A=slab.on*(1-slab.calm),
 const last=V();let first=true;
 export function stepFx(dt,rdt,quality=1){ // dt: game time, rdt: what the camera actually lived through
   if(rdt>0){const c=cam.position;if(first||c.distanceTo(last)>12){uVel.value.set(0,0,0);first=false}else uVel.value.copy(c).sub(last).divideScalar(rdt).clampLength(0,60);last.copy(c)}
-  uDrift.value.x+=5*dt;uDrift.value.y-=.8*dt;uDrift.value.z+=2*dt;
+  uSnow.value=mood.snow;uDrift.value.x+=(5+4*mood.snow)*dt;uDrift.value.y-=.8*dt;uDrift.value.z+=2*dt;
   drawSlab(dt,quality);
   const A=G1.array,B=G2.array;let n=0;for(const g of grains){if(g.t<=0)continue;g.t-=dt;if(g.t<=0)continue;const k=exp(-g.dr*dt);g.u*=k;g.w=g.w*k;g.v=g.v*k-7*dt;g.x+=g.u*dt;g.y+=g.v*dt;g.z+=g.w*dt;const i=n*4;A[i]=g.x;A[i+1]=g.y;A[i+2]=g.z;A[i+3]=g.s;B[i]=g.u;B[i+1]=g.v;B[i+2]=g.w;B[i+3]=min(1,g.t/g.l*2.2);n++}gg.instanceCount=n;G1.needsUpdate=G2.needsUpdate=true;
   for(const g of sm_){if(!(g.t>0))continue;g.t-=dt;if(g.t<=0)continue;const u=1-g.t/g.l,k=exp(-g.dr*dt);g.u=g.u*k+.6*dt;g.v=g.v*k+(g.rise-.25)*dt;g.w*=k;g.x+=g.u*dt;g.y+=g.v*dt;g.z+=g.w*dt;g.r+=g.rv*dt;puff(g.x,g.y,g.z,mix(g.s0,g.s1,1-(1-u)*(1-u)),g.r,g.a*sm(0,.08,u)*Math.pow(1-u,1.4),g.k,.35+g.s1*.3,g.li,g.g)}

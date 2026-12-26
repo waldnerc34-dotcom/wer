@@ -15,17 +15,17 @@ const rip=(u,v)=>{const w=u+tf(v,u,3,3)*.10;return(1-abs(tf(w,v,6,4))*2.4)*.5+tf
 export const DRIFT=noiseTex(256,(u,v)=>{const e=1/256,h=rip(u,v);return[(rip((u+e)%1,v)-h)*20,(rip(u,(v+e)%1)-h)*20,h,.5+tf(u,v,24,3)]});
 const pathA=new Float32Array(2048*4),trailA=new Float32Array(1024*4);const lineTex=(a,n)=>{const t=new T.DataTexture(a,n,1,T.RGBAFormat,T.FloatType);t.needsUpdate=true;return t};
 export const PATH=lineTex(pathA,2048),TRAIL=lineTex(trailA,1024);PATH.a=pathA;TRAIL.a=trailA;
-export const U={uT:{value:0},uSun:{value:V()},uUp:{value:V(0,1,0)},uSunC:{value:SUNC},uN:{value:NOISE},uR:{value:DRIFT},uEye:{value:V()},uPath:{value:PATH},uTrail:{value:TRAIL},uReal:{value:new T.Matrix3()},uPan:{value:null},uDust:{value:0},uTS:{value:0},
+export const U={uT:{value:0},uSun:{value:V()},uUp:{value:V(0,1,0)},uSunC:{value:SUNC},uN:{value:NOISE},uR:{value:DRIFT},uEye:{value:V()},uPath:{value:PATH},uTrail:{value:TRAIL},uReal:{value:new T.Matrix3()},uPan:{value:null},uDust:{value:0},uFog:{value:0},uDusk:{value:0},uShape:{value:V(12.5,1,1)},uDeck:{value:new T.Color(.70,.20,.03)},uTS:{value:0},
   uGap:{value:[0,1,2].map(()=>new T.Vector4(1e9,1e9,0,0))},uFl:{value:[0,1].map(()=>new T.Vector4(0,0,0,0))}};
 export let pitch=0;export const tilt=new T.Quaternion();
 export function setPitch(deg){pitch=deg*PI/180;tilt.setFromAxisAngle(V(1,0,0),pitch);U.uSun.value.copy(SUNR).applyQuaternion(tilt).normalize();U.uUp.value.set(0,1,0).applyQuaternion(tilt);const m=new T.Matrix4().makeRotationX(-pitch);U.uReal.value.setFromMatrix4(m);
   hemi.position.copy(U.uUp.value)}
 
 /* ---------- haze ---------- */
-export const HAZE=`uniform vec3 uSun,uUp;uniform sampler2D uN;uniform float uT,uDust;
-vec3 hazeCol(vec3 v){float s=max(dot(v,uSun),0.);return mix(vec3(.25,.36,.60),vec3(1.30,.76,.40),clamp(pow(s,2.6)*.85+pow(s,22.)*.35,0.,1.));}
+export const HAZE=`uniform vec3 uSun,uUp;uniform sampler2D uN;uniform float uT,uDust,uFog,uDusk;
+vec3 hazeCol(vec3 v){float s=max(dot(v,uSun),0.);return mix(mix(vec3(.25,.36,.60),vec3(.42,.47,.60),uFog),mix(vec3(1.30,.76,.40),vec3(.86,.72,.62),uFog*.7),clamp(pow(s,2.6)*.85+pow(s,22.)*.35,0.,1.));}
 vec3 haze(vec3 c,vec3 p){vec3 d=p-cameraPosition;float L=length(d);vec3 v=d/L;
-  float f=1.-exp(-pow(L/520.,1.35)-L*uDust*.010);float g=textureLod(uN,p.xz*.006+vec2(uT*.01,uT*.004),1.).r;
+  float f=1.-exp(-pow(L*(1.+uFog*1.5)/520.,1.35)-L*uDust*.010);float g=textureLod(uN,p.xz*.006+vec2(uT*.01,uT*.004),1.).r;
   f=max(f,(1.-exp(-max(L-26.,0.)*.0065*smoothstep(.40,.72,g)))*.55*exp(-max(p.y-1.,0.)*.16)); // snow blowing low over the ground
   return mix(c,hazeCol(v),clamp(f,0.,.94));}`;
 const C=T.ShaderChunk;C.fog_pars_vertex='varying vec3 vW;';C.fog_vertex='';C.fog_pars_fragment='varying vec3 vW;\n'+HAZE;C.fog_fragment='gl_FragColor.rgb=haze(gl_FragColor.rgb,vW);';
@@ -54,6 +54,9 @@ export const BUMP=(k='1.')=>`{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPositio
 export const hemi=new T.HemisphereLight(new T.Color(.40,.56,.98),new T.Color(.62,.60,.72),1.75),sun=new T.DirectionalLight(SUNC,10.5);
 sun.castShadow=true;sun.shadow.bias=-.0007;sun.shadow.normalBias=.06;sun.shadow.radius=1.6;{const c=sun.shadow.camera;c.left=-44;c.right=44;c.top=44;c.bottom=-44;c.near=10;c.far=330}
 scene.add(hemi,sun,sun.target);
+// the evening moves on as you get further down the mountain: dusk 0 golden hour, 1 last light; snowfall and fog 0..1
+const DAY=new T.Color(1,.63,.34),LATE=new T.Color(1,.40,.24),SKY0=new T.Color(.40,.56,.98),SKY1=new T.Color(.42,.44,1.05);
+export const mood={dusk:0,snow:0,fog:0};export function setMood(d=0,snow=0,fog=0){Object.assign(mood,{dusk:d,snow,fog});SUNC.copy(DAY).lerp(LATE,d);sun.color.copy(SUNC);sun.intensity=10.5*(1-.42*d)*(1-.45*snow);hemi.color.copy(SKY0).lerp(SKY1,d);hemi.intensity=1.75*(1+.25*snow)*(1-.12*d);U.uFog.value=fog;U.uDusk.value=d}
 const sr=V(),su=V(),sf=V();export function aimSun(x,y,z){ // follow the rider, moving in whole shadow texels so edges do not crawl
   const S=U.uSun.value,k=88/sun.shadow.mapSize.x;sr.crossVectors(V(0,1,0),S).normalize();su.crossVectors(S,sr);sf.set(x,y,z);const a=Math.round(sf.dot(sr)/k)*k,b=Math.round(sf.dot(su)/k)*k,c=sf.dot(S);
   sun.target.position.set(0,0,0).addScaledVector(sr,a).addScaledVector(su,b).addScaledVector(S,c);sun.position.copy(sun.target.position).addScaledVector(S,170)}
