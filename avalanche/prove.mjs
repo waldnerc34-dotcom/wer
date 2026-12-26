@@ -1,0 +1,25 @@
+// Proves the course is always fair: node prove.mjs   (uses the same code the game runs)
+import {Run,Course,verify,K,speedAt,windowAt,clearLen,clearBig,pose,touches,doneAt,rng} from './src/core.js';
+const R=rng(12345),part=process.argv[2]||'all',N=+(process.argv[3]||1);let bad=0;const say=(ok,m)=>{console.log((ok?'ok    ':'FAIL  ')+m);if(!ok)bad++};
+if(part==='all'||part==='layouts'){ // 1. many courses, each line re-checked by a second, separate solver
+  let lines=0,tried=0,thrown={},blocked=0,wide=0,minW=1e9,maxW=0,shortest=1e9,tight=1e9,types={};
+  for(let n=1;n<=9;n++)for(let j=0;j<10*N;j++){const c=new Course(n,j*7919+n);while(c.lines.length<150)c.next();lines+=c.lines.length;tried+=c.tried;for(const k in c.thrown)thrown[k]=(thrown[k]||0)+c.thrown[k];
+    c.lines.forEach((L,i)=>{const B=speedAt(n,L.s),W=windowAt(B),v=B*R(.97,K.TUCK),sc=L.s-v*(W/1000+K.A);minW=Math.min(minW,W);maxW=Math.max(maxW,W);types[L.type+(L.big?'+':L.timber?'t':'')]=(types[L.type+(L.big?'+':L.timber?'t':'')]||0)+1;
+      shortest=Math.min(shortest,(L.s-sc)/v*1000-W);const g=L.col.find(q=>q.k==='g');if(g&&g.s1-g.s0>v*(L.big?K.BIG:K.AIR))wide++;
+      // second solver: a plain time-stepped walk at 500 Hz, random reaction and position in the line, every object of five lines around
+      const near=c.lines.slice(Math.max(0,i-2),i+3).flatMap(l=>l.col),r=R(0,W/1000),o=R(-K.OFF,K.OFF),cue={v,s:sc},T=doneAt(L,cue,r),p={};
+      for(let t=0;t<T;t+=.002){pose(L,cue,L.type,r,o,t,p);for(const q of near){if(touches(q,p)){blocked++;t=9}else if(q.k==='c'&&p.y<q.h)tight=Math.min(tight,Math.hypot(p.x-q.x,p.s-q.s)-q.r-K.R)}}})}
+  say(blocked===0,`${lines} layouts across 9 drops, ${blocked} blocked  (${JSON.stringify(types)})`);say(true,`${tried-lines} of ${tried} drafts were thrown away before use: ${JSON.stringify(thrown)}`);
+  say(wide===0,`${wide} gaps wider than the jump`);say(maxW<=980.01&&minW>=459.9,`reaction window runs from ${maxW.toFixed(0)} down to ${minW.toFixed(0)} ms`);say(shortest>=K.A*1000-1,`every flare is lit at least the full window plus ${shortest.toFixed(0)} ms of moving time ahead`);say(tight>0,`closest legal pass to a rock or tree: ${(tight*100).toFixed(0)} cm`)}
+if(part==='all'||part==='walls'){ // 2. the checker must refuse layouts that are really unfair
+  const t=(name,want,f)=>{const c=new Course(1,5);for(let i=0;i<8;i++)c.next();let L;do{L=c.make(99)}while(L.type!==name[0]||L.big||L.timber||L.log||verify(L,c));f(L,c);const v=verify(L,c);say(want.includes(v),`${name.slice(2)}: refused as "${v}"`)};
+  const wall=L=>{for(let x=-16;x<=16;x+=2)L.col.push({k:'c',m:'rock',x:L.x0+x,s:L.s,r:1.3,h:2.5})};
+  t('L:wall of rock with no gap',['blocked','blind'],wall);t('R:rock in the open line',['blocked','blind'],L=>L.col.push({k:'c',x:L.x1,s:L.s+2,r:1,h:2}));t('J:crack too wide to jump',['gap too wide'],L=>{L.col.find(q=>q.k==='g').s1+=40});
+  t('T:beam too low to duck',['blocked'],L=>{L.col.find(q=>q.k==='b').y0=.7});t('L:line placed too close',['too soon'],(L,c)=>{const d=L.s-c.free-20;L.s-=d;L.col.forEach(q=>q.s-=d)});t('R:rock hiding the gate',['blind'],L=>L.col.push({k:'c',x:L.x1-3.1,s:L.s-3.2,r:1.2,h:3}));t('L:line that needs no move',['no answer needed'],L=>{L.col=L.col.filter(q=>Math.abs(q.x-L.x0)>1)})}
+// 3. whole runs, played by bots through the real game step, with uneven frame times
+const play=(n,seed,when,gates,o={})=>{const r=new Run(n,seed),q=rng(seed^77);let t=0,due=0,act;while(r.mode==='ride'&&r.gates<gates){const dt=o.dt||q(.004,.045);t+=dt;if(due&&due<=t){r.press(act,due);due=0}r.step(t);for(const e of r.ev){if(e.e==='cue'){due=t+when(r.cue.W/1000,q);act=o.wrong?['L','R','J','T'].filter(a=>a!==e.L.type)[q(0,3)|0]:e.L.type}else if(e.e==='clear'||e.e==='land')o.calm||(o.later=t+.02)}r.ev.length=0;if(o.later&&t>=o.later&&!r.cue){r.press('T',t);o.later=0}if(o.fidget&&!r.cue&&q()<.08)r.press('LRJT'[q(0,4)|0],t)}return r};
+if(part==='all'||part==='bots'){let d=0,g=0,why={};for(let i=0;i<60*N;i++){const r=play(1+i%9,i*31+1,(W,q)=>q(.105,W-.003),160);g+=r.gates;if(r.mode!=='ride'){d++;why[r.mode+':'+r.why]=(why[r.mode+':'+r.why]||0)+1}}say(d===0,`${60*N} runs with random legal reactions, ${g} gates, ${d} deaths ${JSON.stringify(why)}`)}
+if(part==='all'||part==='slow'){let d=0,g=0,why={};for(let i=0;i<30*N;i++){const r=play(1+i%9,i*17+3,W=>W-.002,160);g+=r.gates;if(r.mode!=='ride'){d++;why[r.mode+':'+r.why]=(why[r.mode+':'+r.why]||0)+1}}say(d===0,`${30*N} runs answering 2 ms before every deadline and tucking between gates, ${g} gates, ${d} deaths ${JSON.stringify(why)}`);
+  d=0;g=0;for(let i=0;i<30*N;i++){const r=play(1+i%9,i*13+9,(W,q)=>q(.105,W-.003),120,{fidget:true});g+=r.gates;if(r.mode!=='ride')d++}say(d===0,`${30*N} runs while hammering every button between gates, ${g} gates, ${d} deaths`);
+  let w=0,l=0;for(let i=0;i<200;i++){if(play(1+i%9,i+50,()=>.2,40,{wrong:true}).gates===0)w++;if(play(1+i%9,i+50,W=>W+.05,40).gates===0)l++}say(w===200&&l===200,`a wrong answer ends the run ${w}/200, a late one ${l}/200`)}
+console.log(bad?bad+' FAILED':'all proven');process.exit(bad?1:0);
