@@ -72,7 +72,7 @@ function land(x,z){
   return h}
 function H(x,z){ // the land plus the shelf behind the cliff
   let h=land(x,z);const u=abs(cliffU(x));
-  if(u<1.3&&z<-50){const b=cliffZ(x)-z;if(b>0)h=mix(h,max(h,cliffTop(x)-1.2+b*.12),sm(1.5,6,b)*sm(1.28,.86,u)*sm(150,60,b))}
+  if(u<1.3&&z<-50){const b=cliffZ(x)-z;if(b>0)h=mix(h,max(h,cliffTop(x)-1.2-4.*sm(.3,.7,-cliffU(x))+b*.12),sm(6.5,11,b)*sm(1.28,.86,u)*sm(150,60,b))}
   return h}
 
 /* ---------- the loading picture ---------- */
@@ -224,7 +224,7 @@ const groundMat=(stone,kind)=>mat({color:0xffffff},{...WN,fp:'vec3 gN;float bedL
  float peb=smoothstep(.78,.30,y+(c.r-.5)*.7)*step(-3.,y);vec4 pb=tx(vW.xz*1.35+a.r);vec3 pc=mix(vec3(.085,.085,.085),vec3(.30,.275,.235),smoothstep(.2,.8,tx(floor(vW.xz*9.+pb.r*2.)*.037).r))*(.35+.95*pb.a)*mix(1.,.62,c.b);col=mix(col,pc,peb*(1.-steep));
  col=mix(col,vec3(.80,.83,.88)*mix(1.,(.74+.42*flu)*(.82+.32*sas),fk),snow);col*=mix(1.-.6*vD,.5+1.*er.w,max(fk,step(.001,vD)*(1.-fk)*0.));
  wet=smoothstep(.42,.10,y+(b.r-.5)*.30);col=mix(col,col*mix(1.,.52,wet),step(-.4,y));col*=mix(1.,.62,step(y,0.));
- float fw=1./(1.+length(fwidth(vW))*14.);bH=mix((c.r*.1+c.b*.03+peb*c.a*.07)/(1.+length(fwidth(vW))*30.),rb.r*1.3*(.4+.6*fw)+(rb.g*.6+rc.g*.24)*fw-crk*.10*fw,${kind==='cliff'?'1.':'steep'})*(1.-snow*.55);bH*=1.-fk;
+ float fw=1./(1.+length(fwidth(vW))*14.);bH=mix((c.r*.1+c.b*.03+peb*c.a*.07)/(1.+length(fwidth(vW))*30.),rb.r*1.3*(.4+.6*fw)+(rb.g*.6+rc.g*.24)*fw-crk*.10*fw,${kind==='cliff'?'1.':'steep'})*(1.-snow*.55);bH*=(1.-fk)${kind==='cliff'?'':'*smoothstep(.11,.035,length(fwidth(vW)))'};
  if(y<0.&&y>-3.){vec2 cp=vW.xz*.42;float k1=1.-abs(tx(cp+vec2(uT*.013,uT*.009)).r-.5)*2.4,k2=1.-abs(tx(cp*1.27+vec2(-uT*.011,uT*.012)+.4).r-.5)*2.4;col*=1.+5.*pow(clamp(k1*k2,0.,1.),7.)*smoothstep(-3.,-.15,y);}
  diffuseColor.rgb=col;`,
  nor:`normal=normalize(mix(normal,(viewMatrix*vec4(en,0.)).xyz,fk));${kind==='cliff'?'normal=normalize(mix(normal,normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),.7*smoothstep(.06,.12,length(fwidth(vW.xy)))));normal=normalize(normal+mat3(viewMatrix)*vec3(bT.x,bT.y*.75,abs(bT.x)*-.2));gN=normal;':''}{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);${kind==='cliff'?'dx-=normal*dot(dx,normal);dy-=normal*dot(dy,normal);':''}vec3 q1=cross(dy,normal),q2=cross(normal,dx);float det=dot(dx,q1);vec2 dB=vec2(dFdx(bH),dFdy(bH));dB*=min(1.,.75*max(length(dx),length(dy))/max(length(dB),1e-5));normal=normalize(abs(det)*normal-sign(det)*(dB.x*q1+dB.y*q2));}`,
@@ -268,6 +268,7 @@ steps.push(['Raising the mountains',()=>{
   const cu=mobile?300:460,cv=mobile?150:230,cg=grid(cu,cv,(u,v)=>wall(WX+(u*2-1)*1.12*29,v),true),p=cg.attributes.position.array,ao=new Float32Array(p.length/3),box=(A,w,n)=>{for(let r=0;r<n;r++)for(const[dx,dy]of[[1,0],[0,1]]){const B=A.slice();for(let j=0;j<=cv;j++)for(let i=0;i<=cu;i++){const k=j*(cu+1)+i,l=cl(j-dy,0,cv)*(cu+1)+cl(i-dx,0,cu),m=cl(j+dy,0,cv)*(cu+1)+cl(i+dx,0,cu);for(let c=0;c<w;c++)A[k*w+c]=(B[l*w+c]+2*B[k*w+c]+B[m*w+c])/4}}};box(p,3,1);cg.computeVertexNormals();
   for(let j=0;j<=cv;j++)for(let i=0;i<=cu;i++){let q=0;const k=j*(cu+1)+i;for(const s of[2,5,10])for(const[a,b]of[[s,0],[-s,0],[0,s],[0,-s]]){const m=cl(j+b,0,cv)*(cu+1)+cl(i+a,0,cu);q+=((p[m*3]-p[k*3])*-.45+(p[m*3+2]-p[k*3+2])*.89)/(1+s*.13)}ao[k]=cl(.12+q/12*.95)}
   const sv=new Float32Array(ao.length),su=1.12*29*2/cu;for(let i=0;i<=cu;i++)for(let j=0;j<=cv;j++){const k=j*(cu+1)+i,X=p[k*3],Y=p[k*3+1],Z=p[k*3+2]+.12;let o=1;for(let n=1;n<=16;n++){const t=.22*n*(1+n*.16),I=i-Math.round(t*.88/su);if(I<0)break;const y=Y+t*.245;let J=cl(j+Math.round(t*.245/(p[(cu+1)*((cv*.5|0)+1)*3+1+I*3]-p[(cu+1)*(cv*.5|0)*3+1+I*3])),0,cv);const q=(J*(cu+1)+I)*3;if(p[q+1]<y-.6)break;o=min(o,.5+(Z-t*.42-p[q+2])/(.18+t*.16))}sv[k]=1-cl(o)}
+  {let q=0,n=0;for(let j=0;j<=cv*.84;j+=3)for(let i=(cu*.06)|0;i<=cu*.94;i+=3){const k=(j*(cu+1)+i)*3;if(p[k+1]<.5)continue;n++;if(H(p[k],p[k+2])>p[k+1]+.05)q++}check.wallBuried=q+'/'+n}
   const nn=cg.attributes.normal.array;box(nn,3,1);cg.normalizeNormals();box(sv,1,3);cg.setAttribute('aS',new T.BufferAttribute(sv,1));
   cg.setAttribute('aD',new T.BufferAttribute(ao,1));add(cg,CLIFF,true,false);
 }]);
@@ -283,7 +284,7 @@ function wall(x,v){const top=cliffTop(x),e=sm(1.1,.8,abs(cliffU(x)));
   const ly=y+n2(x*.05,3)*1.8+x*.07+n2(x*.4,y*.3)*.25,b1=ly/2.1,f1=Math.floor(b1),q1=b1-f1,b2=ly/.62,f2=Math.floor(b2),q2=b2-f2,bed=mix(hs(f1-1),hs(f1),sm(0,.10,q1))*1.7+mix(hs(f2+70),hs(f2+71),sm(0,.22,q2))*.42;
   const jx=(x+n2(y*.12,x*.09)*.9)/2.7+hs(f1+300)*.8,ji=Math.floor(jx),jq=jx-ji,je=min(jq,1-jq),joint=hs(ji*7+(f1>>1)*13+500)*1.5-(1-sm(0,.075,je))*(hs(ji+(f1>>1)*5+900)>.35?1.5:.3);
   let d=(rib*4.9+A[0]*4.6+B[0]*1.5+C2[0]*.7+bed*1.15+joint-2.0-(1-sm(0,.16,A[1]))*1.5-(1-sm(0,.14,B[1]))*.6+fbm(x*1.1,y*.8,2)*.2-7-lean-fall)*mix(.3,1,e);
-  return[x-d*.38+n2(y*.2,x*.2)*.6*(1-over),y+(over?over*1.2+n2(x*.5,over*4)*.7*(1-over):0),cliffZ(x)+4.2+d-over*13]}
+  return[x-d*.38+n2(y*.2,x*.2)*.6*(1-over),y+(over?over*1.2+n2(x*.5,over*4)*.7*(1-over):0),cliffZ(x)+4.2+d-over*21]}
 
 /* ---------- 3 + 4 foliage ---------- */
 function branchTex(){const W=mobile?512:1024,Hh=W,A=document.createElement('canvas');A.width=A.height=W*2;const X2=A.getContext('2d'),U0=W/1024;
