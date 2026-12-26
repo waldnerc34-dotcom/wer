@@ -39,22 +39,23 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
 #gap{color:var(--dim)}
 #gap b{color:var(--ink);font-weight:600}
 #gap.near b{color:var(--ember)}
-#call{position:absolute;left:50%;top:52%;width:clamp(78px,13vmin,124px);aspect-ratio:1;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(0 0 12px rgba(20,160,90,.75))}
-#call.lit{opacity:1}
-#call.hit{opacity:0;transition:opacity .18s}
-#call path{fill:none;stroke:var(--flare);stroke-width:9;stroke-linecap:square;stroke-linejoin:miter}
+#note{position:relative;left:50%;transform:translateX(-50%);width:max-content;max-width:86vw;height:22px;margin-top:2px;font-size:18px;opacity:0;transition:opacity .25s}
+#note.on{opacity:1;transition:none}
+#spd b{font-size:1.35em;font-weight:600;color:var(--ink)}
 #tr{position:fixed;right:var(--pr);top:var(--pt);display:flex;gap:6px;z-index:5}
 #tr button{width:44px;height:44px;display:grid;place-items:center;text-shadow:none}
 #tr svg{width:24px;height:24px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 5px rgba(12,20,38,.7))}
-/* touch pads */
-#pads{position:fixed;left:0;right:0;bottom:calc(var(--pb) + 34px);display:none;justify-content:space-between;align-items:flex-end;padding:0 var(--pl);pointer-events:none;opacity:0;transition:opacity .3s}
+/* touch: a stick that comes to your thumb, and two things to hold */
+#pads{position:fixed;inset:0;display:none;pointer-events:none;opacity:0;transition:opacity .3s}
 #pads.on{opacity:1}
-@media (pointer:coarse){#pads{display:flex}}
-#pads div{display:flex;gap:10px}
-#pads div:last-child{flex-direction:column-reverse}
-#pads button{pointer-events:auto;width:68px;height:68px;border-radius:50%;border:1.5px solid rgba(245,241,234,.5);background:rgba(20,30,52,.22);display:grid;place-items:center;touch-action:none}
-#pads button.dn{background:rgba(245,241,234,.34)}
-#pads svg{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:square}
+@media (pointer:coarse){#pads{display:block}}
+#pads button{position:absolute;pointer-events:auto;border-radius:50%;border:1.5px solid rgba(245,241,234,.5);background:rgba(20,30,52,.24);touch-action:none;font-size:19px;font-weight:600}
+#pads button.dn{background:rgba(245,241,234,.36)}
+#pads [data-a=jump]{width:96px;height:96px;right:var(--pr);bottom:calc(var(--pb) + 64px)}
+#pads [data-a=tuck]{width:78px;height:78px;right:calc(var(--pr) + 84px);bottom:calc(var(--pb) + 4px)}
+#stick{position:absolute;left:0;top:0;width:128px;height:128px;margin:-64px;border-radius:50%;border:1.5px solid rgba(245,241,234,.6);background:rgba(20,30,52,.20);opacity:.8;transition:opacity .2s}
+#stick.dn{opacity:1}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(245,241,234,.55)}
 /* start and results share one column on the left, the mountain keeps the rest */
 .sheet{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:var(--pt) var(--pr) calc(var(--pb) + 10px) var(--pl);z-index:3;opacity:0;pointer-events:none;transition:opacity .45s}
 .sheet.on{opacity:1;pointer-events:auto}
@@ -84,37 +85,36 @@ dt,dd{white-space:nowrap}dt{color:var(--dim);font-size:16px}dd{font-size:26px;fo
 dd small{font-size:.62em;font-weight:500}
 .new{color:var(--flare)}
 #pause{background:rgba(10,20,52,.66);justify-content:center}
-@media (max-aspect-ratio:1/1){#end{background:linear-gradient(rgba(10,20,52,.12),rgba(10,20,52,.84) 36%);justify-content:flex-end}#rx{width:min(74vw,340px);top:calc(var(--pt) + 98px)}#title{background:linear-gradient(transparent 36%,rgba(10,20,52,.82) 74%)}h1{font-size:clamp(76px,24vw,150px)}dl{gap:10px 14px;grid-template-columns:repeat(3,1fr)}dd{font-size:23px}}
-@media (max-height:660px) and (max-aspect-ratio:1/1){#why{font-size:17px;margin-bottom:8px}#gr{margin-bottom:8px;gap:14px}#grade{font-size:64px}#gsay{font-size:17px}#trace{height:52px}#cap{margin:3px 0 8px;font-size:13px}#win{font-size:13px}dl{gap:5px 10px;margin-bottom:12px}dt{font-size:13px}dd{font-size:18px}.go{font-size:19px;padding:10px 20px}.lk{padding:6px 0;font-size:16px}h1{font-size:clamp(60px,21vw,100px)}#lead{margin:12px 0;font-size:16px}#keys{margin-top:6px;font-size:14px}#qual{gap:11px;font-size:16px}#rx{top:calc(var(--pt) + 84px)}}
+@media (max-aspect-ratio:1/1){#end{background:linear-gradient(rgba(10,20,52,.12),rgba(10,20,52,.84) 36%);justify-content:flex-end}#rx{width:min(74vw,340px);top:calc(var(--pt) + 132px)}#title{background:linear-gradient(transparent 36%,rgba(10,20,52,.82) 74%)}h1{font-size:clamp(76px,24vw,150px)}dl{gap:10px 14px;grid-template-columns:repeat(3,1fr)}dd{font-size:23px}}
+@media (max-height:660px) and (max-aspect-ratio:1/1){#why{font-size:17px;margin-bottom:8px}#gr{margin-bottom:8px;gap:14px}#grade{font-size:64px}#gsay{font-size:17px}#trace{height:52px}#cap{margin:3px 0 8px;font-size:13px}#win{font-size:13px}dl{gap:5px 10px;margin-bottom:12px}dt{font-size:13px}dd{font-size:18px}.go{font-size:19px;padding:10px 20px}.lk{padding:6px 0;font-size:16px}h1{font-size:clamp(60px,21vw,100px)}#lead{margin:12px 0;font-size:16px}#keys{margin-top:6px;font-size:14px}#qual{gap:11px;font-size:16px}#rx{top:calc(var(--pt) + 118px)}}
 /* a phone on its side: two columns, everything within reach */
-@media (max-height:520px) and (min-aspect-ratio:1/1){
+@media (max-height:600px) and (min-aspect-ratio:1/1){
 .sheet{padding-bottom:var(--pb)}
-h1{font-size:clamp(40px,20vh,96px)}#lead{margin:min(3vh,14px) 0;font-size:clamp(14px,4.6vh,18px)}#keys{margin-top:min(2vh,10px);font-size:clamp(12px,3.9vh,16px);max-width:48em}
+h1{font-size:clamp(40px,20vh,96px)}#lead{margin:min(3vh,14px) 0;font-size:clamp(14px,4.6vh,18px)}#keys{margin-top:min(2vh,10px);font-size:clamp(11px,3.8vh,16px);max-width:58em}
 .go{font-size:clamp(16px,5.4vh,22px);padding:min(2.8vh,12px) 22px}.lk{padding:min(2.4vh,12px) 0;font-size:16px}#qual button{padding:min(2vh,10px) 0}
 #end{background:linear-gradient(90deg,rgba(10,20,52,.88),rgba(10,20,52,.66))}
 #end .in{width:calc(100% - 52px);max-width:880px;display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);grid-template-rows:auto auto auto auto;column-gap:clamp(20px,4vw,44px)}
-#why{grid-area:1/1;font-size:clamp(15px,5vh,21px);margin-bottom:min(2.4vh,10px)}#gr{grid-area:2/1;gap:14px;margin:0}#grade{font-size:clamp(48px,22vh,96px)}#gsay{font-size:clamp(14px,4.6vh,19px)}
+#why{grid-area:1/1;font-size:clamp(13px,4.8vh,21px);line-height:1.25;margin-bottom:min(2.4vh,10px)}#gr{grid-area:2/1;gap:14px;margin:0}#grade{font-size:clamp(48px,22vh,96px)}#gsay{font-size:clamp(14px,4.6vh,19px)}
 #tw{grid-area:1/2/3/3;margin:0}#trace{height:100%;min-height:52px;max-height:120px}#cap{grid-area:3/2;margin:3px 0 min(2.6vh,10px);font-size:clamp(11px,3.7vh,15px)}#win{font-size:clamp(11px,3.7vh,15px)}
 #st{grid-area:4/2;gap:min(1.8vh,7px) 14px;grid-template-columns:repeat(3,1fr);margin:0}dt{font-size:clamp(11px,3.8vh,15px);line-height:1.2}dd{font-size:clamp(14px,5.6vh,22px)}
 #end .row{grid-area:3/1/5/2;align-self:end;gap:4px 20px}
-#rx{width:min(40vw,300px)}#ms{font-size:clamp(28px,11vh,44px)}#score{font-size:clamp(24px,9vh,36px)}#pads{bottom:var(--pb)}}
+#rx{width:min(40vw,300px)}#ms{font-size:clamp(28px,11vh,44px)}#score{font-size:clamp(24px,9vh,36px)}#pads [data-a=jump]{width:84px;height:84px;bottom:calc(var(--pb) + 46px)}#pads [data-a=tuck]{width:68px;height:68px;bottom:var(--pb)}}
 @media (prefers-reduced-motion:reduce){.sheet,#hud,#load{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="c" tabindex="0" aria-label="Fracture Line, a snowboard reaction game"></canvas>
+<canvas id="c" tabindex="0" aria-label="Fracture Line, a snowboard descent with an avalanche behind you"></canvas>
 <div id="hud" aria-hidden="true">
-  <div id="tl"><div id="score" class="n">0</div><div id="dist" class="n">0 m</div><div id="gap" class="n">Slab <b id="gm">42</b> m behind</div></div>
-  <div id="rx"><div id="ms" class="n">–</div><div id="tape"><div id="fill"></div><div id="mark"></div></div><div id="sub" class="n"><span>Best <b id="best">–</b></span><span>Average <b id="avg">–</b></span></div><div id="streak" class="n"></div></div>
-  <svg id="call" viewBox="0 0 100 100"><path d=""/></svg>
+  <div id="tl"><div id="score" class="n">0</div><div id="spd" class="n" style="color:var(--dim);margin-top:2px"><b id="kmh">0</b> km/h</div><div id="dist" class="n">0 m</div><div id="gap" class="n">Slab <b id="gm">42</b> m behind</div></div>
+  <div id="rx"><div id="ms" class="n">–</div><div id="tape"><div id="fill"></div><div id="mark"></div></div><div id="sub" class="n"><span>Best <b id="best">–</b></span><span>Average <b id="avg">–</b></span></div><div id="streak" class="n"></div><div id="note" class="n"></div></div>
 </div>
-<div id="pads"><div><button data-a="L" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button data-a="R" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div><div><button data-a="T" aria-label="Tuck"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button><button data-a="J" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="m4 15 8-8 8 8"/></svg></button></div></div>
+<div id="pads"><div id="stick"><i></i></div><button data-a="tuck" aria-label="Hold to tuck">Tuck</button><button data-a="jump" aria-label="Hold to load, let go to jump">Jump</button></div>
 <div id="tr"><button id="bp" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><button id="bm" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="mw" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button></div>
 <section id="title" class="sheet"><h1 aria-label="Fracture line"><span class="hi" aria-hidden="true">Fracture<br>line</span><span class="lo" aria-hidden="true">Fracture<br>line</span></h1>
-  <p id="lead">The slab has let go behind you. A green flare marks the only way through. Answer it before the window shuts.</p>
+  <p id="lead">The slab has let go behind you, and the whole face is yours to ride. Carve your own line. When a flare lights, the clock is on your hands.</p>
   <div class="row"><button class="go" id="start">Drop in</button><div id="qual"><span>Graphics</span><button data-q="0">Low</button><button data-q="1">Medium</button><button data-q="2">High</button><button data-q="3">Ultra</button></div></div>
   <p id="keys"></p></section>
-<section id="end" class="sheet"><div class="in"><p id="why"></p><div id="gr"><div id="grade"></div><div id="gsay"></div></div><div id="tw"><svg id="trace" role="img" aria-label="Every reaction of the run against its shrinking window"></svg><span id="win">Window</span></div><div id="cap"><span>First gate</span><span>Green is under 250 ms</span><span>Last</span></div><dl id="st" class="n"></dl><div class="row"><button class="go" id="again">Drop in again</button><button class="lk" id="easy">Back to the first slope</button></div></div></section>
+<section id="end" class="sheet"><div class="in"><p id="why"></p><div id="gr"><div id="grade"></div><div id="gsay"></div></div><div id="tw"><svg id="trace" role="img" aria-label="Every reaction of the run against its shrinking window"></svg><span id="win">Window</span></div><div id="cap"><span>First flare</span><span>Green is under 250 ms</span><span>Last</span></div><dl id="st" class="n"></dl><div class="row"><button class="go" id="again">Drop in again</button><button class="lk" id="easy">Back to the first slope</button></div></div></section>
 <section id="pause" class="sheet"><div><h2 style="font-size:52px;line-height:1;margin-bottom:22px">Paused</h2><div class="row"><button class="go" id="resume">Keep riding</button><button class="lk" id="quit">End this run</button></div></div></section>
 <div id="load"><svg viewBox="0 0 1000 600" preserveAspectRatio="none"><path id="lp" d="" fill="#e9e4e6"/><path id="lq" d="" fill="#c8c6d6"/></svg><p id="lt">Reading the snowpack</p></div>
 <script>/*APP*/</script>

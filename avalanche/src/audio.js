@@ -27,4 +27,4 @@ export const play={
   thud(){hit(brownB,1.2,'lowpass',420,50,1.7,.7);tone(74,30,.8,.55);hit(noiseB,.6,'lowpass',2600,200,.40,.9,.03)},
   land(b){hit(brownB,1.4,'lowpass',b?520:340,60,b?1.3:.7,.35);hit(noiseB,.8,'bandpass',1800,600,b?.45:.25,.5)},
   launch(){hit(noiseB,1.1,'bandpass',900,3400,.20,.4)},tuck(){hit(noiseB,.9,'bandpass',500,1500,.18,.35)},
-  crash(){hit(brownB,1,'lowpass',900,40,2.1,1.1);hit(noiseB,.7,'lowpass',5200,200,.8,.9);tone(90,26,1,.8)},tap(){tone(880,900,.03,.05)}};
+  crash(){hit(brownB,1,'lowpass',900,40,2.1,1.1);hit(noiseB,.7,'lowpass',5200,200,.8,.9);tone(90,26,1,.8)},brush(){hit(noiseB,.9,'bandpass',2600,700,.34,.35);hit(noiseB,.6,'lowpass',900,200,.3,.3)},bump(){hit(brownB,1.6,'lowpass',900,80,1.5,.4);tone(120,44,.6,.25);hit(noiseB,.8,'bandpass',1500,500,.4,.4)},tap(){tone(880,900,.03,.05)}};

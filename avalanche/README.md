@@ -1,30 +1,35 @@
 # Fracture Line
 
-A snowboard reaction game in one HTML file. Open `index.html` in any browser with WebGL 2. Nothing is downloaded: the slope, trees, rocks, rider, avalanche, sky and every sound are made in code when the page loads.
+A snowboard descent with an avalanche behind you. One HTML file, three.js inside it, everything else made in code: no photos, models, textures or sound files.
 
-## Play
+Open `index.html`. It runs from disk, on a phone or a desktop.
 
-A green flare lights the only way through. Answer it before the window shuts. The window starts at 980 ms and closes to 460 ms as you speed up. One late or wrong answer ends the run.
+## Riding
 
-| | Left | Right | Jump | Tuck |
+Nothing steers for you. The board has an edge, grip, momentum and speed, and the whole face is open.
+
+| | Keyboard | Mouse | Touch | Gamepad |
 |---|---|---|---|---|
-| Keys | Left, A | Right, D | Up, W, Space | Down, S, Shift |
-| Mouse | left button | right button | wheel up | wheel down |
-| Touch | swipe or button | swipe or button | swipe up or button | swipe down or button |
+| Carve | hold left / right, or A / D | distance from the middle | drag anywhere | left stick |
+| Jump | hold up, W or space to load, let go to pop | left button | hold Jump, or flick up | A |
+| Tuck | hold down, S or shift | right button | hold Tuck, or pull down | B or right trigger |
+| Look back | C | middle button | | |
 
-Tucking between gates pulls you away from the slab. M mutes, P pauses. Each restart is steeper, up to 36 degrees, and starts faster.
+- A harder edge turns tighter and costs speed. Tucking is faster and lower, but the edge bites less.
+- Kickers throw you as far as your speed says. Steer in the air to spin, tuck to grab.
+- Trees, rocks, logs and trunks are solid everywhere, the banks included. A glancing hit costs speed, a square one ends the run.
+- When a flare lights, the clock runs until you start your move toward it. Faster is worth more. You can always take another line.
 
-## Fairness
+## Rules the slope keeps
 
-`src/core.js` holds all the rules and knows nothing about graphics. Every line of obstacles is ridden by a checker before you see it: the fastest and the latest legal answer must both get through with room to spare, the wrong answers must not, and nothing may stand inside the reaction distance. A line that fails is thrown away and drawn again. Obstacles never move. The one exception is a tree that creaks, leans and sheds snow about a second before it falls, always away from the open side.
+- Nothing moves except a tree that cracks, leans and sheds snow before it falls.
+- Every band is checked before you see it: from every place and sideways speed on a fine grid, at cruising speed and in a full tuck, there must still be a way through after the whole reaction window has passed, using two thirds of the board's grip. If not, it is thrown away and drawn again.
+- The window shrinks from 980 to 460 ms as speed rises. Flares light further away the faster you go.
 
-`node prove.mjs` checks this over thousands of layouts and full runs with bots.
+`node prove.mjs layouts | walls | lastms | flares | riders | free` runs those checks on the code the game runs.
 
-## Build
+## Building
 
-```
-npm i --no-save three@0.185.0 esbuild
-node build.mjs
-```
+`npm i --no-save three@0.185.0 esbuild && node build.mjs`
 
-three.js is MIT licensed. Everything else here is original code.
+`src/core.js` holds the physics, the course and the proof, `src/stage.js` the things on the slope, `src/main.js` the controls, camera and screens. `bot.mjs` is the test rider.

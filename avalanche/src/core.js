@@ -1,121 +1,160 @@
-// The rules of the run. Nothing is drawn here, so the whole game can be played and proven without a screen.
-// Slope space: s = metres down the fall line, x = metres to the right, y = height above the snow.
-const {min,max,abs,exp,hypot,round}=Math,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+// The ride itself: board physics, the slope, everything solid on it, and the proof that you can always get through.
+// Nothing is drawn here, so all of it can be played and checked without a screen.
+// s = metres down the fall line, x = metres to the right, y = height.
+const {min,max,abs,exp,hypot,round,sin,cos,sign,PI,floor,ceil,sqrt}=Math;
+const cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 export const K={
-  W0:980,W1:460,       // reaction window in ms, slowest and fastest
-  V0:24,VW:47,VMAX:51, // m/s: first drop, speed at which the window is tightest, top speed
-  A:.40,               // seconds the move itself needs after the last legal reaction
-  M:.50,LANE:4.8,      // a carve moves you one line across in M seconds
-  R:.42,H:1.75,HT:.95, // rider: radius, standing height, tucked height
-  OFF:.5,OPEN:1.9,     // free sideways play inside a line; half width kept clear
-  TUCK:1.13,           // speed in a tuck
-  G:9,AIR:.95,BIG:1.6, // snow-normal gravity, airtime of an ollie and of a kicker
-  GUESS:.1};           // faster than this after the flare is a guess, not a reaction
+  W0:980,W1:460,          // reaction window in ms, slowest and fastest
+  V0:21,VW:41,VMAX:45,    // m/s: cruising speed at the start, where the window is tightest, and at the very end
+  CARVE:22,TURN:2.5,      // sideways grip of a full edge in m/s2, and the tightest turn in rad/s at low speed
+  RET:3.3,                // how firmly a flat board swings back to the fall line
+  TUCK:1.16,ACC:5.6,SCRUB:.30,
+  R:.30,H:1.75,HT:.95,    // rider: radius, standing height, tucked height
+  G:8.9,POP:3.8,LOAD:1.9, // an ollie: quick tap, and what a loaded one adds
+  HALF:14.5,              // half width of the open gully
+  GUESS:.1};              // sooner than this after the flare is a guess, not a reaction
 export const rng=a=>(lo=0,hi=1)=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return lo+(hi-lo)*((t^t>>>14)>>>0)/4294967296};
-export const speedAt=(n,s)=>{const v0=min(K.V0+1.7*(n-1),35);return v0+(K.VMAX-v0)*(1-exp(-max(s,0)/3000))};
+export const speedAt=(n,s)=>{const v0=min(K.V0+1.8*(n-1),33);return v0+(K.VMAX-v0)*(1-exp(-max(s,0)/3400))};
 export const windowAt=v=>K.W0+(K.W1-K.W0)*cl((v-K.V0-1)/(K.VW-K.V0-1))**.85;
 export const pitchAt=n=>min(24+2*(n-1),36);
-export const clearLen=v=>v*K.AIR*.9,clearBig=v=>v*K.BIG*.9; // metres of gap a jump clears, with a tenth in hand
 
-/* ---------- where the rider is, t seconds after the flare, having answered `act` after r seconds ---------- */
-const ease=u=>{u=cl(u);return u*u*(3-2*u)};
-const arc=(t,T)=>t<=0||t>=T?0:K.G*.5*t*(T-t);
-export function pose(L,c,act,r,o,t,out={}){
-  const s=c.s+c.v*t;let x=L.x0+o,y=0,h=K.H,air=0;
-  if(act==='L'||act==='R')x+=(act==='L'?-1:1)*K.LANE*ease((t-r)/K.M);
-  else if(act==='J'){const J=L.type==='J',T=J&&L.big?K.BIG:K.AIR,t0=J?max(r,(launchAt(L,c.v)-c.s)/c.v):r;y=arc(t-t0,T);air=t>t0&&t<t0+T?(t-t0)/T:0;out.load=t<t0?cl((t-r)/.12):0}
-  else if(act==='T'){const u=cl((t-r)/.16),e=cl((s-L.s-3)/(c.v*.22));h=K.H+(K.HT-K.H)*max(0,u-e)}
-  out.x=x;out.y=y;out.s=s;out.h=h;out.air=air;return out}
-// an ollie leaves the snow so that its top is over the log; at a crack you leave from the lip
-export const launchAt=(L,v)=>L.log?L.s-v*.37:L.s-.3;
-export const doneAt=(L,c,r=0)=>{const T=L.type==='J'?(launchAt(L,c.v)-c.s)/c.v+(L.big?K.BIG:K.AIR):0;return max((L.s-c.s)/c.v+(L.type==='T'?.35:.12),T,r+K.M)+.02};
-export function touches(q,p,m=0){
-  if(q.k==='c')return p.y<q.h&&hypot(p.x-q.x,p.s-q.s)<q.r+K.R+m;
-  if(q.k==='b')return p.x>q.x0-K.R&&p.x<q.x1+K.R&&abs(p.s-q.s)<q.d+.3&&p.y<q.y1&&p.y+p.h>q.y0;
-  return p.x>q.x0&&p.x<q.x1&&p.s>q.s0+.35&&p.s<q.s1-.25&&p.y<=.02}
+/* ---------- the slope ---------- */
+export const pathOf=seed=>{const a=seed%6.283,b=seed*.37%6.283;return s=>sm(15,150,s)*(12*sin(s/126+a)+4*sin(s/59+b))};
+export function terrain(x,s,c){const q=x-c,a=abs(q),g=q<0?-1:1,b=max(0,a-12.5),k=1+.35*sin(s*.023+g*2.1)+.22*sin(s*.061+g*.7);
+  return .55*sin(s*.052+sin(x*.045+1)*1.2)+.30*sin(s*.119+x*.11+2)+.15*sin(x*.37+s*.17+sin(s*.09)*2)+17*k*(1-exp(-.70*b*b/(b+9)/16))+sm(0,9,b)*(.85*sin(x*.33+s*.21)*sin(s*.27-x*.15)+.3*sin(x*.9+s*.31)*sin(s*.7))}
+export const RL=7,RW=2.7;                                    // a kicker: length, half width
+const rampY=(r,x,s)=>{const v=(s-r.s+RL)/RL;if(v<0||v>1)return 0;const u=abs(x-r.x)/(RW-.35*v);return u>1?0:r.h*v**1.7*sm(1,.80,u)};
+export const lens=(x,x0)=>sqrt(max(0,1-cl(abs(x-x0)/19)**4)),jag=(x,e)=>.36*sin(x*.9+e)+.17*sin(x*2.3+e*1.7)+.07*sin(x*5.7+e*3.1);
+// inside a crack, m metres in from its edge
+export const inCrack=(q,x,s,m=0)=>{const l=lens(x,q.x0);if(l<.05)return false;const c=(q.s0+q.s1)/2,w=(q.s1-q.s0)/2*l;return s>c-w+jag(x,q.e)*l+m&&s<c+w+jag(x,q.e+4)*l-m};
 
-/* ---------- the proof, run on every layout long before the rider can see it ---------- */
-const P={};
-export function ride(L,near,c,act,r,o,m=0){const T=doneAt(L,c,r),dt=.3/c.v;let f=1e9;for(const q of near)f=min(f,q.k==='c'?q.s-q.r-1:q.k==='b'?q.s-q.d-1:q.s0-1);if(f>1e8)return null;for(let t=max(0,(f-c.s)/c.v);t<T+dt;t+=dt){pose(L,c,act,r,o,t,P);for(const q of near)if(touches(q,P,m))return q}return null}
-export function verify(L,course){
-  const near=[];for(const l of course.lines.slice(-3))near.push(...l.col);near.push(...L.col);
-  const B=speedAt(course.n,L.s),W=windowAt(B)/1000,e=K.LANE+K.OFF,prev=course.lines[course.lines.length-1],side=K.R+K.OFF+.1;
-  const reach={L:[-e,K.OFF],R:[-K.OFF,e],J:[-K.OFF,K.OFF],T:[-K.OFF,K.OFF],0:[-K.OFF,K.OFF]},meets={};
-  for(const a in reach){const lo=L.x0+reach[a][0]-K.R-.1,hi=L.x0+reach[a][1]+K.R+.1;meets[a]=near.filter(q=>q.s0!==undefined?q.s0>L.s-9:q.s>L.s-60&&(q.k==='c'?q.x+q.r>lo&&q.x-q.r<hi:q.x1>lo&&q.x0<hi))}
-  // riding straight before the flare and after the move must be clear too
-  for(const q of near)if(q.k==='c'){if(q.s>(prev?prev.s+1:0)&&q.s<L.s-9&&abs(q.x-L.x0)<q.r+side)return'blocked';if(q.s>L.s+1&&abs(q.x-L.x1)<q.r+side)return'blocked'}
-  for(const q of L.col)if(q.k==='c'&&q.s-q.r<course.free)return'crowded';
-  for(const f of[.97,K.TUCK,1.06]){const v=B*f,c={v,s:L.s-v*(W+K.A)};
-    if(c.s<course.free+v*.3)return'too soon';                                   // the last move is over before this flare
-    if(L.type==='J'){const g=L.col.find(q=>q.k==='g');if(g&&g.s1-g.s0>(L.big?clearBig(v):clearLen(v)))return'gap too wide'}
-    // no blind corners: a straight look from the rider to both gate poles
-    for(const px of[L.x1-1.75,L.x1+1.75])for(const q of near)if(q.k==='c'&&q.h>1.2){const dx=px-L.x0,ds=L.s-1.2-c.s,u=cl(((q.x-L.x0)*dx+(q.s-c.s)*ds)/(dx*dx+ds*ds));if(q.s>c.s+1&&hypot(L.x0+dx*u-q.x,c.s+ds*u-q.s)<q.r+.1)return'blind'}
-    // every legal reaction, from instant to the last millisecond, from anywhere in the line, must get through
-    if(meets[L.type].length)for(let i=0;i<=14;i++)for(const o of[-K.OFF,0,K.OFF])if(ride(L,meets[L.type],c,L.type,W*i/14,o,.12))return'blocked';
-    // and nothing else may: a wrong or missing answer has to meet something solid, or the flare would mean nothing
-    if(f!==1.06)for(const o of[-K.OFF,K.OFF])for(const a of[null,'L','R','J','T'])if(a!==L.type)for(const r of a?[.1,W]:[0])if(!ride(L,meets[a||0],c,a,r,o))return'no answer needed'}
-  return''}
+/* ---------- the board ---------- */
+// one small step of riding. b: the rider, I: what your hands are doing {steer -1..1, jump, tuck}, W: the world {h(x,s), B(s), ramps(s)}
+export function ridden(b,I,dt,W){
+  const tk=I.tuck&&!b.air;b.tk+=((I.tuck?1:0)-b.tk)*(1-exp(-dt*14));b.h=K.H+(K.HT-K.H)*b.tk;
+  // the edge follows your hands within a few hundredths of a second, quicker still when you throw it the other way
+  const want=I.steer*(tk?.62:1);b.e+=(want-b.e)*(1-exp(-dt*(want*b.e<0?22:15)));
+  const v=max(b.v,4),B=W.B(b.s)*(1+(K.TUCK-1)*b.tk);
+  if(!b.air){
+    const grip=K.CARVE*b.e*(b.e*b.th<0?1.45:1),flat=1-min(1,abs(b.e));
+    b.w=cl(grip/v,-K.TURN,K.TURN)-b.th*(.22+K.RET*flat*flat);
+    const gx=(W.h(b.x+.5,b.s)-W.h(b.x-.5,b.s)),bank=-K.G*cl(gx,-1.2,1.2)*.95*cos(b.th);b.w+=bank/v;
+    b.th=cl(b.th+b.w*dt,-1.32,1.32);b.lat=b.w*v;
+    b.v+=(K.ACC*(cos(b.th)-(b.v/B)**2-K.SCRUB*b.e*b.e*min(1,b.v/12)))*dt;if(b.v<1.5)b.v=1.5;
+  }else{b.th=cl(b.th+b.e*4.5/v*dt,-1.2,1.2);b.lat=b.e*4.5;b.v+=K.ACC*.25*(cos(b.th)-(b.v/B)**2)*dt;
+    // in the air your hands turn you: let go and you settle on the landing
+    const n=round(b.spin/(2*PI))*2*PI,left=b.airT0?1:0;if(b.big){const t=I.steer*5.6;b.sw+=(t-b.sw)*(1-exp(-dt*7));if(abs(I.steer)<.2)b.sw+=((n-b.spin)*42-b.sw*9)*dt}else b.sw=0;b.spin+=b.sw*dt;b.airT+=dt}
+  b.x+=sin(b.th)*b.v*dt;const ds=cos(b.th)*b.v*dt,s0=b.s;b.s+=ds;
+  const g=W.h(b.x,b.s);let r=0;for(const k of W.ramps)if(b.s>k.s-RL&&s0<k.s+.5)r=max(r,rampY(k,b.x,b.s));
+  // loading and popping
+  const J=!!I.jump;if(J&&!b.j)b.pressed=0;b.pressed=J?(b.pressed||0)+dt:b.pressed;
+  if(!b.air){let vy=0,pop=false;b.load=J?cl(b.load+dt/.30):b.load;
+    if(!J&&(b.j||b.buf>0)){vy=K.POP+K.LOAD*b.load;pop=true}
+    const lip=b.ramp>.12&&r<b.ramp*.6;                        // rode off the end of a kicker
+    if(lip)vy+=min(9.5,b.v*b.rs)*(1);
+    if(pop||lip){b.air=true;b.airT=0;b.vy=vy;b.y=max(g+r,b.g+b.ramp)+.02;b.big=vy>6;b.load=0;b.buf=0;b.ev=b.ev||[];b.ev.push({e:'launch',big:b.big,pop})}
+    else b.y=g+r;b.vg=0;
+    if(!J)b.load=max(0,b.load-dt*6);b.rs=r>.03?max((r-b.ramp)/max(ds,.01),0)*.35+(b.rs||0)*.65:0;b.ramp=r}
+  else{if(b.j&&!J)b.buf=.13;b.buf-=dt;b.y+=b.vy*dt-.5*K.G*dt*dt;b.vy-=K.G*dt;
+    if(b.y<=g+r){const hard=-b.vy;b.y=g+r;b.air=false;b.ramp=0;b.rs=0;const turns=round(b.spin/(2*PI)),off=abs(b.spin-turns*2*PI);b.ev=b.ev||[];b.ev.push({e:'land',big:b.big,t:b.airT,turns:abs(turns),off,hard});if(off>1.05)b.v*=.62;b.spin=0;b.sw=0;b.big=false;b.vy=0;b.load=0}}
+  b.j=J;b.g=g;return b}
+export const rider=(o={})=>({x:0,s:0,y:0,v:9,th:0,e:0,w:0,lat:0,air:false,airT:0,vy:0,spin:0,sw:0,big:false,h:K.H,tk:0,load:0,j:false,buf:0,g:0,ramp:0,rs:0,pressed:0,ev:null,...o});
+export const above=b=>b.y-b.g;
+// does the body meet this thing? 0 no, 1 a glancing blow, 2 square on
+export function meets(q,b,m=0){const y=b.y-b.g;
+  if(q.k==='c'){if(y>q.h)return 0;const dx=q.x-b.x,ds=q.s-b.s,R=q.r+K.R+m;if(dx*dx+ds*ds>R*R)return 0;return abs(dx*cos(b.th)-ds*sin(b.th))>R*.74?1:2}
+  if(q.k==='b')return !q.up&&b.x>q.x0-K.R-m&&b.x<q.x1+K.R+m&&abs(b.s-q.s)<q.d+.25+m&&y<q.y1&&y+b.h>q.y0?2:0;
+  return !b.air&&inCrack(q,b.x,b.s,.45)?2:0}
+
+/* ---------- the proof ---------- */
+// Every way a rider could be moving when a flare lights is a point on a lattice: where across the gully, and how fast sideways.
+// Walking it backwards from below the band tells exactly from which of those a way through still exists, using only
+// two thirds of the board's real grip. The flare is then lit early enough that all of them have one after the full window.
+const DT=.1,DX=.15,NX=97,NW=11,SX=2*NX+1,SW=2*NW+1;           // 1.5 m/s sideways per tenth of a second = 15 m/s2
+function* back(col,path,s0,s1,v){const n=ceil((s1-s0)/(v*DT)),near=[],out=Array(n+1);let V=new Uint8Array(SX*SW).fill(1);out[n]=V;
+  for(let k=n-1;k>=0;k--){const s=s0+k*v*DT,e=s+v*DT,c=path(s),c1=path(e);near.length=0;let fly=false;for(const q of col){if(q.k==='g'){if(e>q.s0-1&&s<q.s1+3)fly=true}else if(q.k==='b'){if(!q.low&&q.s>s-1.5&&q.s<=e+1.5)near.push(q)}else if(q.s+q.r>s-1&&q.s-q.r<e+1)near.push(q)}
+    const N=new Uint8Array(SX*SW);
+    for(let i=0;i<SX;i++){const x=(i-NX)*DX+c;for(let j=0;j<SW;j++){const w=j-NW,i1=i+w;if(i1<0||i1>=SX)continue;const p=i1*SW+j;if(fly?!V[p]:!(V[p]||j>0&&V[p-1]||j<SW-1&&V[p+1]))continue;
+      let ok=1;if(near.length){const x1=(i1-NX)*DX+c1,dx=x1-x,ds=e-s,L=dx*dx+ds*ds;for(const q of near){if(q.k==='b'){if(q.x1+.75>min(x,x1)&&q.x0-.75<max(x,x1)){const t=cl((q.s-s)/ds),X=x+dx*t;if(X>q.x0-.75&&X<q.x1+.75){ok=0;break}}continue}
+        const t=cl(((q.x-x)*dx+(q.s-s)*ds)/L),R=q.r+K.R+.22,a=x+dx*t-q.x,b=s+ds*t-q.s;if(a*a+b*b<R*R){ok=0;break}}}
+      if(ok)N[i*SW+j]=1}}
+    V=N;out[k]=V;if((n-k)%2===0)yield}
+  return{out,n,s0,ds:v*DT}}
+const EDGE=round(13.4/DX);
+// how many seconds before the band everyone who is not already doomed by something else can still make it
+function* leadFor(L,field,path,from,v){const s1=L.s+max(9,(L.after||0)),a=yield* back([...field,...L.col],path,from,s1,v),b=yield* back(field,path,from,s1,v);let worst=-1,open=0;yield;
+  for(let k=a.n;k>=0;k--){const A=a.out[k],F=b.out[k];let bad=0;for(let i=NX-EDGE;i<=NX+EDGE&&!bad;i++)for(let j=1;j<SW-1;j++){const w=j-NW,i2=i+w*4;if(abs(i2-NX)>EDGE)continue;if(F[i*SW+j]&&!A[i*SW+j]){bad=1;break}}
+    if(bad)worst=max(worst,L.s-(a.s0+k*a.ds));if(k%6===0)yield}
+  // and from just below the last band there is a way to where this one is revealed
+  const A=a.out[0];for(let i=NX-EDGE;i<=NX+EDGE;i++)for(let j=NW-2;j<=NW+2;j++)if(!A[i*SW+j])open++;
+  return{T:worst/v+DT,shut:open}}
 
 export class Course{
-  constructor(n,seed){this.n=n;this.R=rng(seed);this.lines=[];this.x=0;this.free=0;this.tried=0;this.thrown={};this.big=9;this.hist=''}
-  next(){for(let k=0;;k++){this.tried++;const L=this.make(k),bad=verify(L,this);
-    if(!bad){this.lines.push(L);this.x=L.x1;const v=speedAt(this.n,L.s)*K.TUCK,W=windowAt(speedAt(this.n,L.s))/1000,c={v,s:L.s-v*(W+K.A)};this.free=c.s+v*doneAt(L,c,W);this.hist=(this.hist+L.type).slice(-3);this.big=L.big?9+(this.R(0,4)|0):this.big-1;return L}
-    this.thrown[bad]=(this.thrown[bad]||0)+1;if(k>400)throw Error('no layout: '+bad)}}
-  make(k){const R=this.R,i=this.lines.length,x0=this.x;let u=R(),type=u<.31?'L':u<.62?'R':u<.81?'J':'T';
-    // drift back towards the middle of the gully, never three of a kind
-    if((type==='L'||type==='R')&&abs(x0)>14&&R()<.8)type=x0>0?'L':'R';if(this.hist===type.repeat(3))type=type==='J'?'T':type==='T'?'J':type==='L'?'R':'L';
-    if(i<2)type=i?'R':'L';const big=i>5&&this.big<=0;if(big)type='J';
-    const wait=i<2?.7:.32+R()**1.6*1.25,g=this.free,vh=speedAt(this.n,g+160)*K.TUCK,W=windowAt(speedAt(this.n,g+60))/1000,s=max(g+vh*(wait+W+K.A)+(big?vh*.5:0),i?0:speedAt(this.n,0)*4.2),vl=speedAt(this.n,s)*.97;
-    const L={i,s,x0,x1:x0,type,big,seed:R()*1e6|0,col:[]},c=L.col,e=K.LANE;
-    const solid=(x,s,m)=>{m??=R()<.55?'rock':'tree';c.push(m==='rock'?{k:'c',m,x,s,r:R(1.1,1.5),h:R(1.9,2.7),q:R()}:{k:'c',m:'tree',x,s,r:.75,h:9,q:R(),t:R(7.5,11.5)})};
-    if(type==='L'||type==='R'){const d=type==='L'?-1:1;L.x1=x0+d*e;L.timber=i>3&&R()<.2;
-      if(L.timber){const b=x0-d*7.6;L.base=b;L.dir=d;c.push({k:'b',m:'timber',s,x0:min(b,x0+d*1.3),x1:max(b,x0+d*1.3),y0:0,y1:1.7,d:.55})}
-      else{solid(x0+R(-.25,.25),s+R(-.6,.6));solid(x0-d*e+R(-.4,.4),s+R(-1.5,1.5));if(R()<.6)solid(x0-d*e*1.75+R(-.6,.6),s+R(-3,3));solid(x0+d*e*1.95+R(-.5,.8),s+R(-2,3))}}
-    else if(type==='J'){if(big||R()<.62){const w=(big?R(.5,.8)*clearBig(vl):R(.4,.75)*clearLen(vl));c.push({k:'g',s0:s,s1:s+w,x0:x0-19,x1:x0+19})}else{L.log=true;c.push({k:'b',m:'log',s,x0:x0-6.6,x1:x0+6.6,y0:0,y1:.55,d:.3})}}
-    else{const y=R(1.14,1.26);c.push({k:'b',m:'beam',s,x0:x0-6.8,x1:x0+6.8,y0:y,y1:y+.55,d:.3});for(const d of[-1,1])c.push({k:'c',m:'rock',x:x0+d*7.6,s:s+R(-.4,.4),r:1.35,h:R(1.9,2.3),q:R()})}
-    // loose clutter thrown anywhere, even across the way through: the proof above decides whether it may stay
-    if(k<60)for(let j=R(0,i<2?2:4.6)|0;j--;)solid(x0+R(-15,15),s+R(-13,9)*(type==='J'?.6:1));
+  constructor(n,seed){Object.assign(this,{n,seed,R:rng(seed),lines:[],ramps:[],tried:0,thrown:{},hist:''});this.path=pathOf(seed%1e5/1e3+n);this.end=0;this.job=null}
+  // build the next band; may be spread over many frames
+  *make(){for(let k=0;;k++){this.tried++;const L=this.draft(k),bad=yield* this.check(L);if(!bad){this.lines.push(L);if(L.ramps)this.ramps.push(...L.ramps);this.end=L.s+(L.after||0);this.hist=(this.hist+L.type[0]).slice(-3);return L}
+    const tg=L.type+': '+bad;this.thrown[tg]=(this.thrown[tg]||0)+1;if(k>300)throw Error('no layout: '+bad)}}
+  next(){const g=this.job||this.make();this.job=null;let r;do r=g.next();while(!r.done);return r.value}
+  pump(ms){const t=performance.now();do{this.job??=this.make();if(this.job.next().done){this.job=null;return true}}while(performance.now()-t<ms);return false}
+  *check(L){const prev=this.lines[this.lines.length-1],from=(prev?prev.s+max(2,prev.after||0):6),B=speedAt(this.n,L.s),W=windowAt(B)/1000;let T=0;
+    for(const g of L.col)if(g.k==='g'&&g.s1-g.s0+1.2>B*.72*(2*K.POP/K.G))return'gap too wide';
+    if(L.type==='kick')return'';
+    for(const v of[B*.92,B*K.TUCK]){const r=yield* leadFor(L,L.field,this.path,from,v);if(r.shut)return'blocked';T=max(T,r.T)}
+    // people are not lattices: a quarter more time than the proof needs, and a beat on top
+    L.T=T*1.25+.14;if(L.jumpy)L.T=max(L.T,.80);if(L.T>2.7)return'too far across';
+    if(L.s-B*K.TUCK*(W+L.T)-from<B*.25)return'too soon';return''}
+  draft(k){const R=this.R,i=this.lines.length,P=this.path,n=this.n;let u=R(),type=i<2?'gap':u<.50?'gap':u<.64?'crack':u<.76?'beam':u<.86?'log':'timber';if(this.hist.slice(-2)===type[0].repeat(2)&&type!=='gap')type='gap';
+    if(i>1&&!this.hist.includes('k')&&R()<.45)type='kick';
+    if(k%25)type=this.want;else this.want=type;   // a refused layout is redrawn as the same kind, so hard kinds do not die out
+    const s0=this.end,vg=speedAt(n,s0+90),v=vg*K.TUCK,W=windowAt(vg)/1000,rest=i<2?1:R(.35,1.5)*(1-.25*sm(0,4000,s0)),s=max(s0+v*(W+(type==='gap'||type==='timber'?1.75:1.0)+rest)+k*.4,i?0:95);
+    const L={i,s,type,seed:R()*1e6|0,col:[],field:[],gaps:[],W:0},c=L.col,B=speedAt(n,s);
+    const rock=(a,q,s,r=R(1,1.55))=>a.push({k:'c',m:'rock',x:P(s)+q,s,r,h:r*R(1.25,1.6),q:R()}),tree=(a,q,s)=>a.push({k:'c',m:'tree',x:P(s)+q,s,r:.30,h:9,q:R(),t:R(6.5,12)});
+    // the open slope above the band: trees and rocks you can see coming and ride around as you like
+    if(type!=='kick'){const a=s0+B*.5,b=s-B*.42,m=round((b-a)/9*(i<2?.45:R(.7,1.2)*(.8+.35*sm(0,2500,s))));for(let j=0;j<m;j++){const q=R(-14,14),ss=R(a,b);if(L.field.some(o=>hypot(o.s-ss,(o.x-P(o.s)-q)*2)<8))continue;R()<.62?tree(L.field,q,ss):rock(L.field,q,ss,R(.7,1.3))}}
+    if(type==='gap'){ // rocks and trees right across, with two or three clear openings in it
+      const w=(5.4-1.0*cl((B-K.V0)/22))/2,m=i<2||R()<.6?3:2,off=R(-1.6,1.6);for(let j=0;j<m;j++)L.gaps.push({q:(j-(m-1)/2)*(m===3?9.6:12.5)+off+R(-.9,.9),w});
+      for(let q=-16;q<16;){const big=R()<.6,r=big?R(.95,1.6):.95,g=L.gaps.find(g=>abs(q+r-g.q)<g.w+r);if(g){const e=g.q+g.w;if(e<=q){q+=.3;continue}q=e;continue}const ss=s+R(-1.4,1.4);if(big)rock(c,q+r,ss,r);else tree(c,q+r,ss);q+=r*2-R(-.2,.45)}
+      for(const g of L.gaps)g.x=P(s)+g.q}
+    else if(type==='timber'){const d=R()<.5?-1:1,b=P(s)-d*R(8,12.5);L.base=b;L.dir=d;const e=b+d*9.6;c.push({k:'b',m:'timber',s,x0:min(b,e),x1:max(b,e),y0:0,y1:1.15,d:.5,up:true},{k:'c',m:'tree',x:b,s,r:.34,h:9,bare:true});L.gaps=[{x:e+d*3.1,w:2.4}];L.gaps[0].q=L.gaps[0].x-P(s)}
+    else if(type==='crack'){const w=R(.45,.98)*B*.72*(2*K.POP/K.G)-1.4;c.push({k:'g',s0:s,s1:s+w,x0:P(s+w/2),e:L.seed%31});L.after=w+B*1.25;L.jumpy=1;L.gaps=[-6.5,0,6.5].map(q=>({q,x:P(s)+q,w:3.2}))}
+    else if(type==='beam'||type==='log'){const lo=type==='log',half=R(6,8.4),q=R(-4,4),x=P(s)+q,y=lo?0:R(1.16,1.26);c.push({k:'b',m:type,s,x0:x-half,x1:x+half,y0:y,y1:lo?.50:y+.55,d:.3,low:true});L.x0=x;L.jumpy=1;L.gaps=[{q,x,w:half-1.6}];if(!lo)for(const d of[-1,1])rock(c,q+d*(half-.3),s+R(-.3,.3),1.2)}
+    else{const m=R()<.5?2:1;L.ramps=[];L.after=B*K.TUCK*2.35;for(let j=0;j<m;j++){const sl=6.4/B,h=sl*RL/1.7;L.ramps.push({x:P(s)+(m>1?(j?5.5:-5.5):0)+R(-3,3),s,h})}}
     return L}
 }
 
 /* ---------- one run ---------- */
-export const START_GAP=42;
+export const START_GAP=46;
 export class Run{
-  constructor(n=1,seed=Date.now()){Object.assign(this,{n,seed,course:new Course(n,seed),t:0,s:0,x:0,y:0,h:K.H,o:0,oT:0,v:speedAt(n,0)*.45,k:0,cue:null,mode:'ride',gap:START_GAP,tuck:0,hop:null,score:0,dist:0,rts:[],wins:[],best:0,avg:0,last:0,streak:0,bestStreak:0,gates:0,lat:0,air:0,load:0,ev:[],late:false,why:'',lastPress:-9,p:{}});this.fill()}
-  fill(){const c=this.course;while(!c.lines.length||c.lines[c.lines.length-1].s<this.s+520)c.next()}
-  get line(){return this.course.lines[this.k]}
+  constructor(n=1,seed=Date.now(),fast=true){const c=new Course(n,seed);Object.assign(this,{n,seed,course:c,t:0,b:rider({v:speedAt(n,0)*.45}),I:{steer:0,jump:false,tuck:false},k:0,cue:null,mode:'ride',slab:-START_GAP,score:0,dist:0,rts:[],wins:[],best:0,avg:0,last:0,streak:0,bestStreak:0,gates:0,air:0,bestAir:0,ev:[],why:'',extra:[],q:[],near:new Set});
+    this.W={h:(x,s)=>terrain(x,s,c.path(s)),B:s=>speedAt(n,s),ramps:c.ramps};while(fast&&c.lines.length<3)c.next();this.b.y=this.b.g=this.W.h(0,0)}
+  get line(){return this.course.lines[min(this.k,this.course.lines.length-1)]}get x(){return this.b.x}get s(){return this.b.s}get v(){return this.b.v}get gap(){return this.b.s-this.slab}get lat(){return this.b.lat}
   emit(e,d={}){this.ev.push({e,...d})}
-  press(a,t){if(this.mode!=='ride')return;const c=this.cue;
-    if(c&&!c.act&&!this.late&&t>=c.t0){const r=t-c.t0,ok=a===this.line.type;if(r*1000>c.W)return;
-      if(r<K.GUESS&&!ok)return; // too soon to be an answer: not held against you
-      c.act=a;c.r=r;if(!ok){this.why='wrong';c.wrong=a;this.emit('wrong',{a});return}
-      const ms=round(r*1000),free=r<K.GUESS||c.spoilt;if(free){this.streak=0;this.gates++;this.emit('early')}
-      else{this.last=ms;this.rts.push(ms);this.wins.push(c.W);this.gates++;this.best=this.best?min(this.best,ms):ms;this.avg+=(ms-this.avg)/this.rts.length;this.streak=ms<250?this.streak+1:0;this.bestStreak=max(this.bestStreak,this.streak);
-        const u=ms/c.W,pts=round(1000*max(0,1-u*.85)**1.3*(c.v/24)*(1+.1*min(this.streak,10)));this.score+=pts;this.gap=min(64,this.gap+6*(.72-u));this.emit('good',{ms,pts})}
-      return}
-    if(c)return;
-    this.lastPress=t;this.lastAct=a;
-    if(a==='T'){this.tuck=1;this.emit('tuck')}else if(a==='J'){if(!this.hop){this.hop=t;this.emit('hop')}}else{this.oT=a==='L'?-K.OFF:K.OFF;this.oEnd=t+.3;this.emit('nudge',{a})}}
-  step(t1){const dtF=min(t1-this.t,.05);if(dtF<=0)return;const n=Math.ceil(dtF/.006),dt=dtF/n;for(let i=0;i<n&&this.mode==='ride';i++)this.sub(dt);
-    this.t=t1;if(this.mode!=='ride')return;const L=this.line;
-    if(!this.cue){const B=speedAt(this.n,this.s),W=windowAt(B);
-      if(L.timber&&!L.warned&&L.s-this.s<this.v*(W/1000+K.A+1)){L.warned=t1;this.emit('creak',{L})}
-      // the flare is lit on a frame that is about to be shown, early enough that the whole window still fits
-      if(L.s-this.s<=this.v*(W/1000+K.A+dtF*1.05)){const sp=t1-this.lastPress<.3&&(this.lastAct!=='T'||L.type==='T');this.cue={t0:t1,s:this.s,v:this.v,W,act:null,r:0,spoilt:sp};this.tuck=0;this.oT=0;this.late=false;this.emit('cue',{L,W})}}}
-  sub(dt){this.t+=dt;const t=this.t,B=speedAt(this.n,this.s),c=this.cue,L=this.line,x=this.x,p=this.p;
-    if(!c)this.v+=(B*(this.tuck?K.TUCK:1)-this.v)*(1-exp(-dt*(this.tuck?2.2:1.8)));
-    if(this.oEnd&&t>this.oEnd){this.oT=0;this.oEnd=0}this.o+=(this.oT-this.o)*(1-exp(-dt*(c?9:6)));
-    if(c){if(!c.act&&t-c.t0>c.W/1000&&!this.late){this.late=true;this.why='late';this.emit('late')}
-      pose(L,c,c.act,c.r,this.o,t-c.t0,p);this.load=c.act==='J'?p.load:0}
-    else{p.x=L.x0+this.o;p.y=0;p.s=this.s+this.v*dt;p.h=K.H;p.air=0;this.load=0}
-    if(this.hop){const u=(t-this.hop)/.45;if(u>=1)this.hop=null;else if(!p.y)p.y=1.1*u*(1-u)}
-    if(p.air&&!this.air)this.emit('launch',{big:L.big&&L.type==='J'});if(!p.air&&this.air)this.emit('land',{big:L.big&&L.type==='J'});
-    this.lat=(p.x-x)/dt;this.dist+=p.s-this.s;this.score+=(p.s-this.s)*(this.tuck?1.5:.5);this.x=p.x;this.y=p.y;this.s=p.s;this.h=p.h;this.air=p.air;
-    for(let i=max(0,this.k-1);i<this.k+2;i++)for(const q of this.course.lines[i].col)if(touches(q,p)&&!(q.m==='timber'&&i!==this.k)){this.hit=q;this.mode=q.k==='g'?'fall':'crash';this.why||='late';this.emit(this.mode,{q});return}
-    if(c&&!c.passed&&this.s>L.s){c.passed=true;this.emit('clear',{L})}
-    if(c&&t-c.t0>=doneAt(L,c,c.r)){this.x0=L.x1;this.k++;this.cue=null;this.fill()}
-    // the slab: always a little faster than you; quick answers and tucking buy it back
-    this.gap=min(64,this.gap+(this.tuck?4.4:0)*dt-.62*dt);if(this.gap<=0){this.gap=0;this.mode='caught';this.why='caught';this.emit('caught')}}
+  // your hands, with the moment they moved
+  hands(t,I){this.q.push([t,{...I}])}
+  answer(t,I){const c=this.cue,p=this.I;if(c&&!c.done&&t>=c.t0){const L=c.L,turned=c.dir?(I.steer-c.steer)*c.dir>=.3:abs(I.steer-c.steer)>=.3,jump=I.jump&&!p.jump,tuck=I.tuck&&!p.tuck;
+      if(L.type==='gap'||L.type==='timber'?turned:L.type==='crack'?jump:L.type==='log'?jump||turned:tuck||turned){const r=t-c.t0,ms=round(r*1000);
+        if(r<K.GUESS)c.steer=I.steer; // your hands were already on the move, the clock waits for the next one
+        else{c.done=1;if(ms>c.W){this.streak=0;this.emit('late')}
+          else{this.last=ms;this.rts.push(ms);this.wins.push(c.W);this.best=this.best?min(this.best,ms):ms;this.avg+=(ms-this.avg)/this.rts.length;this.streak=ms<250?this.streak+1:0;this.bestStreak=max(this.bestStreak,this.streak);const u=ms/c.W,pts=round(1000*max(0,1-u*.85)**1.3*(this.v/K.V0)*(1+.1*min(this.streak,10)));this.score+=pts;c.pts=pts;this.emit('good',{ms,pts,u})}}}}
+    this.I=I}
+  step(t1){const end=t1;while(this.t<end-1e-6&&this.mode==='ride'){let to=min(end,this.t+1/120);if(this.q.length&&this.q[0][0]<=this.t+1e-6){this.answer(max(this.q[0][0],this.t),this.q.shift()[1]);continue}if(this.q.length)to=min(to,max(this.q[0][0],this.t+1e-4));this.sub(to-this.t);this.t=to}
+    if(this.mode!=='ride'){this.t=t1;return}const c=this.course,L=this.line,b=this.b;
+    if(!this.cue&&L&&L.type!=='kick'){const vs=max(b.v*cos(b.th),6),W=windowAt(speedAt(this.n,this.s)),d=L.s-this.s;
+      if(L.type==='timber'&&!L.warned&&d<vs*(W/1000+L.T+1.05)){L.warned=t1;this.emit('creak',{L})}
+      if(d<=vs*(W/1000+L.T+.02)){ // light the opening that asks something of you, and that you can reach
+        const px=b.x+sin(b.th)*b.v*.35,h=this.I.steer;let g=null,far=1e9;for(const o of L.gaps){const a=abs(o.x-px),k=a+(a<o.w*.6?6:h*(o.x-px)>0&&abs(h)>.5?3:0)+(a>5*L.T?40:0);if(k<far){far=k;g=o}}
+        const steer=L.type==='gap'||L.type==='timber',dir=!steer?0:abs(g.x-px)<g.w*.6||h*(g.x-px)>0&&abs(h)>.7?9:sign(g.x-px);L.flare=L.type==='gap'?g:null;L.lit=t1;L.W=W;L.d=d;this.cue={L,t0:t1,W,steer:h,dir,done:dir===9?2:0};this.emit('cue',{L,W})}}}
+  sub(dt){const b=this.b,s0=b.s,v0=b.v;ridden(b,this.I,dt,this.W);this.dist+=max(0,b.s-s0);this.score+=max(0,b.s-s0)*(.4+.9*b.tk);if(b.air){this.air+=dt}else this.air=0;
+    if(b.ev){for(const e of b.ev){if(e.e==='land'){if(e.off>1.05)this.emit('stumble',{});else{const p=e.big||e.turns?round(140*e.t*e.t+500*e.turns*(e.turns+1)/2):0;this.score+=p;this.bestAir=max(this.bestAir,e.t);e.pts=p}}this.emit(e.e,e)}b.ev=null}
+    const L=this.line;for(let i=max(0,this.k-1);i<min(this.course.lines.length,this.k+2);i++){const l=this.course.lines[i];if(this.hit(l.col)||this.hit(l.field))return}if(this.hit(this.extra))return;
+    if(L&&b.s>L.s+(L.type==='kick'?1:.8)&&(L.type!=='crack'||b.s>L.col[0].s1)){const c=this.cue;if(L.type!=='kick'){this.gates++;const f=L.flare&&abs(b.x-L.flare.x)<L.flare.w+.4;if(f)this.score+=round(250*b.v/K.V0);this.emit('clear',{L,flare:!!f,free:c&&!c.done})}this.k++;this.cue=null}
+    const g=b.s-this.slab,B=speedAt(this.n,b.s);this.slab+=(B*min(1,.45+this.t/7)+cl((g-42)*.09,-1.6,9))*dt;if(b.s-this.slab<=1.5){this.mode='caught';this.why='caught';this.emit('caught')}}
+  hit(list){const b=this.b;for(const q of list){const ds=q.k==='g'?0:q.s-b.s;if(ds>4||ds<-4)continue;const m=meets(q,b);
+      if(!m){if(q.k==='c'&&q.m==='tree'&&!q.brush&&abs(ds)<1&&abs(q.x-b.x)<1.55&&!b.air){q.brush=1;this.score+=60;this.emit('brush',{q})}continue}
+      if(q.done)continue;if(q.k==='g'){this.mode='fall';this.why='crack'}
+      else if(m===1&&!q.hurt){q.hurt=q.done=1;const d=sign(b.x-q.x)||1;b.x=q.x+d*(q.r+K.R+.05);b.th=cl(b.th+d*.30,-1.2,1.2);b.v*=.66;b.e=0;this.streak=0;this.emit('bump',{q});continue}
+      else{this.mode='crash';this.why=q.m}
+      this.killer=q;this.late=this.cue&&!this.cue.done&&(this.t-this.cue.t0)*1000>this.cue.W;this.emit(this.mode,{q});return true}return false}
 }
 export const GRADES=[[255,'S','Elite. Fighter-pilot fast.'],[300,'A','Sharper than almost everyone.'],[350,'B','Quick. Quicker than average.'],[410,'C','Solid human reflexes.'],[490,'D','A step behind the snow.'],[1e9,'E','The mountain saw you coming.']];
-export const gradeOf=r=>r.rts.length<3?['–','Clear three gates for a grade.']:GRADES.find(g=>r.avg<g[0]).slice(1);
+export const gradeOf=r=>r.rts.length<3?['','React to three flares for a grade.']:GRADES.find(g=>r.avg<g[0]).slice(1);

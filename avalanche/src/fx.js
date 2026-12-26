@@ -65,13 +65,13 @@ const lmesh=new T.Mesh(lg,lm);lmesh.frustumCulled=false;lmesh.renderOrder=7;scen
 /* ---------- the avalanche ---------- */
 const NA=opt.puffs?+opt.puffs:phone?460:680,puffs=Array.from({length:NA},(_,i)=>({q:rnd(-1,1),p:rnd(),v:rnd(.10,.20),s:rnd(.7,1.35),k:rnd(0,10)|0,r:rnd(0,6.28),rv:rnd(-1,1),l:[0,3,1,0,2,3,1][i%7],o:rnd(0,99)}));
 const NB=phone?70:120,blk=mat({color:0xf2f5fa},{fp:'',col:'{float n=tx(vW.xy*1.9+vW.z*1.3).r;diffuseColor.rgb*=.78+.3*n;}',sun:SNOWSUN}),blocks=[0,1,2].map(i=>{const g=rock(3.3+i*4.1,3,{cap:0,beds:3}),m=new T.InstancedMesh(g,blk,NB);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.count=0;scene.add(m);return m}),bl=Array.from({length:NB},(_,i)=>({q:rnd(-1,1),p:rnd(),v:rnd(.5,1.1),s:.12+.62*Math.pow(rnd(),3),k:i%3,ax:V(rnd(-1,1),rnd(-.3,.3),rnd(-1,1)).normalize(),w:rnd(4,11),h:rnd(.4,1.3)}));
-export const slab={s:-60,horn:30,on:1,power:1,t:0,calm:0,wide:52,flank:0,in_:26,len:100,side:()=>0};
+export const slab={s:-60,horn:30,on:1,power:1,t:0,calm:0,wide:52,flank:0,in_:26,len:100};
 // how far downhill the front has come at x: a wall behind you, and an arm down each bank that runs ahead
 export function front(q){const a=abs(q);return slab.s+slab.horn*sm(slab.in_,slab.in_+17,a)+n2(q*.09,slab.t*.35)*6+n2(q*.27+9,slab.t*.6)*2.4}
 const D=new T.Object3D(),Q=new T.Quaternion();
 function drawSlab(dt,quality){slab.t+=dt;const t=slab.t,A=slab.on*(1-slab.calm),fl=slab.flank;const n=NA*quality|0;for(let i=0;i<n&&A>.01;i++){const p=puffs[i],a=(p.p+t*p.v*(p.l===2?.7:p.l===3?1.5:1))%1,toe=p.l===3;let q,sF,back,tall;
     if(i%20/20<fl){ // the arms: long billowing banks that keep level with you
-      const g=p.q<0?-1:1,u=abs(p.q),d=(p.o*7.3+t*(3+p.v*20))%1e4,L=slab.len,e=(d/L+u)%1;sF=slab.s+slab.horn-e*L+2*sin(t*.7+p.o);const lip=max(slab.in_,slab.side(sF,g)+14)+12*Math.pow(1-e,2.5)+abs(n2(sF*.05,t*.3+g*7))*5;back=(p.l===2?11:p.l===1?5:0)+1+9*a*a;q=g*(lip+back);tall=(9+6*n2(sF*.06+g*9,t*.12+7)+(p.l===2?7:0))*(.55+.45*sm(0,.25,e))*slab.power;const x=centre(sF)+q,y=toe?.4+1.8*a:tall*Math.pow(a,.8)*(1-.25*a)+(p.l===2?3:0),s=mix(toe?2.2:2,toe?3.4:5.6,Math.pow(a,.7))*p.s*(p.l===2?1.5:p.l===1?1.2:1),al=sm(0,.07,a)*(1-sm(.74,1,a))*A*sm(0,.05,e)*(1-sm(.9,1,e));
+      const g=p.q<0?-1:1,u=abs(p.q),d=(p.o*7.3+t*(3+p.v*20))%1e4,L=slab.len,e=(d/L+u)%1;sF=slab.s+slab.horn-e*L+2*sin(t*.7+p.o);const lip=slab.in_+12*Math.pow(1-e,2.5)+abs(n2(sF*.05,t*.3+g*7))*5;back=(p.l===2?11:p.l===1?5:0)+1+9*a*a;q=g*(lip+back);tall=(9+6*n2(sF*.06+g*9,t*.12+7)+(p.l===2?7:0))*(.55+.45*sm(0,.25,e))*slab.power;const x=centre(sF)+q,y=toe?.4+1.8*a:tall*Math.pow(a,.8)*(1-.25*a)+(p.l===2?3:0),s=mix(toe?2.2:2,toe?3.4:5.6,Math.pow(a,.7))*p.s*(p.l===2?1.5:p.l===1?1.2:1),al=sm(0,.07,a)*(1-sm(.74,1,a))*A*sm(0,.05,e)*(1-sm(.9,1,e));
       puff(x-(toe?g*a*3:0),H(x,sF)+y+s*.24,-sF,s,p.r+t*p.rv*.5,al,p.k,1.6,p.l===2?.75:mix(.6,1,sm(0,.35,a)));continue}
     const W=slab.wide*(p.l===2?1.15:1);q=p.q*W+sin(t*.7+p.o)*1.5*a;const lead=front(q);tall=(13+7*n2(q*.05+4,t*.12+7)+(p.l===2?9:0))*slab.power;
     // each billow is born at the toe, rolls up the face and falls back over the top

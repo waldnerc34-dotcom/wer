@@ -1,15 +1,15 @@
 // The slope: one height function, written twice (here and in the shader) and kept identical.
 import {T,V,sin,cos,abs,min,max,exp,sign,cl,sm,mix,hypot,grid} from './math.js';
 import {U,mat,scene,PATH,TRAIL,BUMP} from './gfx.js';
+import {terrain} from './core.js';
+export {jag,lens} from './core.js';
 const pa=PATH.a,PN=2048;export const centre=s=>{const i=Math.floor(s),f=s-i,a=pa[((i%PN+PN)%PN)*4],b=pa[(((i+1)%PN+PN)%PN)*4];return a+(b-a)*f};
-export function H(x,s){const q=x-centre(s),a=abs(q),g=q<0?-1:1,b=max(0,a-12.5),k=1+.35*sin(s*.023+g*2.1)+.22*sin(s*.061+g*.7);
-  return .55*sin(s*.052+sin(x*.045+1)*1.2)+.30*sin(s*.119+x*.11+2)+.15*sin(x*.37+s*.17+sin(s*.09)*2)+17*k*(1-exp(-.40*b*b/(b+9)/16))+sm(0,9,b)*(.85*sin(x*.33+s*.21)*sin(s*.27-x*.15)+.3*sin(x*.9+s*.31)*sin(s*.7))}
+export const H=(x,s)=>terrain(x,s,centre(s));
 export const HGL=`uniform sampler2D uPath,uTrail;
 float ctr(float s){float i=floor(s);vec2 q=vec2(texelFetch(uPath,ivec2(int(mod(i,2048.)),0),0).r,texelFetch(uPath,ivec2(int(mod(i+1.,2048.)),0),0).r);return mix(q.x,q.y,s-i);}
 float hgt(float x,float s,float c){float q=x-c,a=abs(q),g=q<0.?-1.:1.,b=max(0.,a-12.5),k=1.+.35*sin(s*.023+g*2.1)+.22*sin(s*.061+g*.7);
- return .55*sin(s*.052+sin(x*.045+1.)*1.2)+.30*sin(s*.119+x*.11+2.)+.15*sin(x*.37+s*.17+sin(s*.09)*2.)+17.*k*(1.-exp(-.40*b*b/(b+9.)/16.))+smoothstep(0.,9.,b)*(.85*sin(x*.33+s*.21)*sin(s*.27-x*.15)+.3*sin(x*.9+s*.31)*sin(s*.7));}`;
+ return .55*sin(s*.052+sin(x*.045+1.)*1.2)+.30*sin(s*.119+x*.11+2.)+.15*sin(x*.37+s*.17+sin(s*.09)*2.)+17.*k*(1.-exp(-.70*b*b/(b+9.)/16.))+smoothstep(0.,9.,b)*(.85*sin(x*.33+s*.21)*sin(s*.27-x*.15)+.3*sin(x*.9+s*.31)*sin(s*.7));}`;
 // ragged edge of a crack, shared by the snow that ends there and the ice wall below
-export const jag=(x,e)=>.36*sin(x*.9+e)+.17*sin(x*2.3+e*1.7)+.07*sin(x*5.7+e*3.1),lens=(x,x0)=>Math.sqrt(max(0,1-Math.pow(cl(abs(x-x0)/19),4)));
 const CRACK=`uniform vec4 uGap[3];float jag(float x,float e){return .36*sin(x*.9+e)+.17*sin(x*2.3+e*1.7)+.07*sin(x*5.7+e*3.1);}
 // metres outside the nearest crack, negative inside it
 float crack(vec2 p){float s=-p.y,d=1e3;for(int i=0;i<3;i++){vec4 g=uGap[i];float l=sqrt(max(0.,1.-pow(min(abs(p.x-g.z)/19.,1.),4.))),m=(g.x+g.y)*.5,w=(g.y-g.x)*.5*l,a=m-w+jag(p.x,g.w)*l,b=m+w+jag(p.x,g.w+4.)*l;d=min(d,l<=.01?1e3:max(a-s,s-b));}return d;}`;
